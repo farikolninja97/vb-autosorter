@@ -1,3 +1,6 @@
-RallyRank V1.70 | Update from V1.69
-Upload the contents of github-pages/ to the existing site root. Keep config.js and maple.svg. No Supabase changes.
-Verify V1.70 in the footer. Organizer draft edits are local until you publish. Regenerating teams or changing settings replaces the preview.
+RallyRank V1.71 | Update from V1.70
+1. Run the entire supabase/upgrade-v1.71.txt in Supabase SQL Editor. This requires the V1.58 modular tables and player lookup repair. The script adds admin-only player edits and court membership lookup, disables the old public leaderboard, and requires Man or Woman for new profiles. Existing records are unchanged.
+2. Upload only the contents of github-pages/ to the existing GitHub Pages root. Leave config.js and maple.svg in place. Verify V1.71 in the footer.
+3. Sign in as organizer. Leaderboard lists all saved players by MMR, wins and name. It refreshes when opened. Use Refresh for changes from another device. Challenger covers the ten highest-ranked eligible profiles with 18+ matches.
+4. Players and Leaderboard both offer Edit. Choose Man or Woman when creating or saving a profile. Manual ratings use 500 to 2500. During a live round, checked-in players have locked MMR. Saving profile changes clears an unpublished draft. New players are created and checked in during open check-in.
+5. Select Settings > Group courts by > Separate by rank to see overall place, tier and MMR on organizer check-in, team previews, courts and sidelines. Verify that Public Display has no private ranks or edit buttons. Use a separate signed-out profile for a shared kiosk.
