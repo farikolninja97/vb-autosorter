@@ -1,0 +1,33 @@
+/* RallyRank V1.58 - responsive court map / sideline display, shared by preview and public view. */
+(function(root){
+'use strict';
+const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,preview=false,showRosters=true}){
+ const core=root.RallyModularCore;if(!core)throw Error('Court planner is unavailable.');
+ const board=core.courtBoardState(teams,matches,config,overflow,checkedCount);
+ const perCourt=board.courts.map(c=>{
+   const teamTitle=t=>t?`Team ${(t.court-1)*config.teams_per_court+t.number}`:'Awaiting team';
+   const players=t=>(t?.players||[]).map(p=>{
+     const isSub=!!p.is_placeholder;
+     const assigned=config.team_size===6&&config.assign_positions&&(preview||config.show_positions)&&p.assigned_position;
+     const pri=p.position||p.primary_position||null,sec=p.secondary_position||null;
+     const fit=assigned&&!isSub?(pri===p.assigned_position||pri==='Flex'?'pref-green':sec===p.assigned_position||sec==='Flex'?'pref-yellow':'pref-red'):'';
+     return `<li class="court-person ${isSub?'court-sub':''}"><span class="court-person-line"><span class="player-dot ${fit}"></span><span>${safe(isSub?'✳ Sub needed':p.name)}</span></span>${assigned?`<small>${isSub?'Needed':'Assigned'}: ${safe(p.assigned_position)}</small>`:''}${config.show_preferences&&assigned&&!isSub&&(pri||sec)?`<small class="preference-text">Primary: ${safe(pri||'—')} · Secondary: ${safe(sec||'—')}</small>`:''}</li>`;
+   }).join('');
+   const half=(team,letter)=>`<div class="court-half court-half-${letter}"><div class="court-half-head"><strong>${safe(teamTitle(team))}</strong><span>${team?.players?.filter(p=>!p.is_placeholder).length||0}/${config.team_size}</span></div>${team&&showRosters?`<ul class="court-people">${players(team)}</ul>`:'<p class="court-empty-note">No team assigned</p>'}</div>`;
+   const [a,b]=c.active;
+   const nextA=c.nextPair[0],nextB=c.nextPair[1];
+   const entering=c.nextPair.filter(t=>!c.active.some(a=>String(a.id)===String(t.id)));
+   const leaving=c.active.filter(t=>!c.nextPair.some(n=>String(n.id)===String(t.id)));
+   const rotation=c.next?`<div class="rotation-followup"><strong>Next on this court:</strong> ${safe(teamTitle(nextA))} vs ${safe(teamTitle(nextB))}${entering.length?`<div class="rotation-transfer"><span class="rotation-enter">↗ ${entering.map(t=>safe(teamTitle(t))).join(', ')} enters</span>${leaving.length?`<span class="rotation-leave">↘ ${leaving.map(t=>safe(teamTitle(t))).join(', ')} to sideline</span>`:''}</div>`:'<div class="rotation-transfer">↻ Rematch · same teams</div>'}</div>`:c.idle?'<div class="rotation-followup">No teams assigned · available court</div>':!c.current&&c.matches.length?'<div class="rotation-followup">✓ All court matches complete · Ready for next round</div>':c.current?`<div class="rotation-followup"><strong>Now playing:</strong> ${safe(teamTitle(a))} vs ${safe(teamTitle(b))} · Game ${c.current.order}</div>`:'<div class="rotation-followup">Ready for the first match</div>';
+   const status=c.idle?'IDLE':!c.current&&c.matches.length?'COMPLETE':preview?'PREVIEW':'PLAYING';
+   return `<section class="visual-court-card" data-court="${c.court}"><div class="visual-court-header"><div><span class="court-icon ${c.court===1?'court-blue':c.court===2?'court-red':'court-neutral'}"></span><strong>Court ${c.court}</strong></div><span class="court-state">${status}</span></div><div class="court-playing-field ${c.idle?'court-field-idle':''}">${half(a,'left')}<div class="court-net" aria-label="Volleyball net"><span>NET</span></div>${half(b,'right')}</div>${rotation}${c.waiting.length?`<div class="court-bench"><strong>⏳ Waiting beside Court ${c.court}</strong><div class="court-bench-tags">${c.waiting.map(t=>`<span>${safe(teamTitle(t))} · ${(t.players||[]).filter(p=>!p.is_placeholder).length} players</span>`).join('')}</div></div>`:''}</section>`;
+ }).join('');
+ const waitingTeamCards=board.sidelineTeams.map(({court,team})=>`<div class="sideline-team"><strong>⏳ Team ${(team.court-1)*config.teams_per_court+team.number}</strong><small>Court ${court} · ${team.players.filter(p=>!p.is_placeholder).length} people</small><div class="sideline-names">${team.players.map(p=>`<span class="${p.is_placeholder?'sideline-open':''}">${safe(p.is_placeholder?'✳ Sub needed':p.name)}</span>`).join('')}</div></div>`).join('');
+ const planning=!teams.length&&!matches.length;
+ const overflowNames=board.overflowPlayers.slice(0,50).map(p=>`<span>${safe(p.name||p)}</span>`).join('');
+ const remaining=board.overflowPlayers.length>50?`<details class="more-sideline"><summary>Show ${board.overflowPlayers.length-50} more names</summary><div class="sideline-names">${board.overflowPlayers.slice(50).map(p=>`<span>${safe(p.name||p)}</span>`).join('')}</div></details>`:'';
+ return `<div class="court-map" data-used-courts="${board.usedCourts}" data-waiting="${board.waitingCount}"><div class="board-metrics"><span><strong>${board.usedCourts}</strong> / ${config.courts} active courts</span><span><strong>${board.playingCount}</strong> playing now</span><span><strong>${board.waitingCount}</strong> waiting on sideline</span></div><div class="board-areas"><div class="visual-courts">${perCourt}</div><aside class="sideline-panel"><div class="sideline-header"><div><div class="sideline-eyebrow">SIDELINE</div><h3>⏳ Waiting to play</h3></div><span class="sideline-total">${board.waitingCount}</span></div>${waitingTeamCards}${board.overflowCount?`<div class="sideline-overflow"><strong>${planning?'Checked in · awaiting teams':'Overflow · checked in, not playing'}</strong><small>${board.overflowCount} waiting ${planning?'for team creation':'for the next team draw'}</small><div class="sideline-names">${overflowNames||'<span>See organizer for names</span>'}</div>${remaining}</div>`:''}${!board.waitingCount?'<p class="sideline-none">Everyone is on a court right now.</p>':''}</aside></div></div>`;
+}
+const api={render};root.RallyCourtBoard=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

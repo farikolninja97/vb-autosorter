@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#071d49" />
+  <script>try{const p=localStorage.getItem("rallyrank-theme");document.documentElement.dataset.theme=p==="light"||p==="dark"?p:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");}catch(e){document.documentElement.dataset.theme="light"}</script>
+  <meta name="description" content="Two-court live volleyball teams with community score entry and corrections; admin-only player management and rankings." />
+  <title>RallyRank — Classic Tools</title>
+  <!-- Shared COS Pickup Volleyball event artwork. Browser icon and home-screen mark -->
+  <link rel="icon" type="image/svg+xml" href="https://cosvolleyball.github.io/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="https://cosvolleyball.github.io/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="https://cosvolleyball.github.io/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css?v=1.57" />
+  <link rel="stylesheet" href="./cos-theme.css?v=1.48" />
+</head>
+<body>
+  <div class="page-shell"><div style="padding:12px 20px;background:#13345b;color:white;font-weight:800"><a href="./index.html" style="color:white">← Modern Matchday</a> <span style="opacity:.7"> · Classic two-court tools</span></div>
+    <div class="utility-bar"><span><span class="utility-ball">●</span> THE COMMUNITY VOLLEYBALL MATCHDAY HUB</span><span class="utility-right">2 COURTS <span class="utility-sep">/</span> <span id="utility-team-count">6</span> TEAMS <span class="utility-sep">/</span> ALL LEVELS</span></div>
+    <header class="site-header">
+      <a class="brand" href="#courts" aria-label="RallyRank home">
+        <span class="brand-icon" aria-hidden="true">
+          <!-- Stable inline fallback for offline use / the original RallyRank theme. -->
+          <svg class="brand-fallback-icon" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="30" cy="30" r="24" stroke="currentColor" stroke-width="3" />
+            <path d="M9 24c10-2 25 3 31 23M18 11c12 8 17 22 9 42M43 11c-10 8-16 18-15 35M51 33c-11-6-25-3-37 8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+          </svg>
+          <!-- Exact mark served by the other website for the same event. -->
+          <img class="brand-cos-asset" src="https://cosvolleyball.github.io/favicon-192.png" alt="" width="52" height="52" loading="eager" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('asset-ready')" onerror="this.classList.remove('asset-ready')" />
+        </span>
+        <span class="brand-text"><strong>RALLY<span>RANK</span></strong><small>VOLLEYBALL MATCHDAY</small></span>
+      </a>
+      <div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span class="theme-symbol" aria-hidden="true">☾</span><span class="theme-label">Dark</span></button><button id="demo-toggle" class="demo-toggle" type="button" hidden aria-label="Enter demo mode">▶ Try demo</button><span id="mode-indicator" class="mode-indicator">Loading</span><span id="connection-status" class="connection-status"></span></div>
+    </header>
+
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="nav-tab" data-tab="signup" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M17 12l2 2 4-4"/></svg><span>Check-in</span></button>
+      <button class="nav-tab active" data-tab="courts" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M12 4v16M2.5 12h19M6 7h3m6 10h3"/></svg><span>Live courts</span></button>
+      <button class="nav-tab" data-tab="who" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3"/><path d="M2 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m-1 3a6 6 0 0 1 6 6"/></svg><span>Who's Here</span></button>
+      <button class="nav-tab" data-tab="leaderboard" type="button" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v9a4 4 0 0 1-8 0V3Zm-4 2H2v3a5 5 0 0 0 6 5m12-8h2v3a5 5 0 0 1-6 5M12 16v3m-4 2h8"/></svg><span>Rankings</span></button>
+      <button class="nav-tab" data-tab="admin" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><span>Admin</span></button>
+    </nav>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="pulse-dot"></span><span id="event-status">SESSION</span></div>
+          <h1 id="hero-title">Everybody plays.<br /><em>Every point counts.</em></h1>
+          <p id="hero-description">Follow teams and scores across both courts. Administrators manage attendance, rankings, and matchday settings.</p>
+          <div class="hero-facts" aria-label="Session format">
+            <span><strong>02</strong> COURTS</span><span><strong id="hero-team-count">06</strong> TEAMS</span><span><strong id="hero-game-count">02</strong> <span id="hero-game-label">GAMES / TEAM</span></span>
+          </div>
+        </div>
+        <div class="hero-symbol" aria-hidden="true">
+          <svg viewBox="0 0 380 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(30 52) rotate(-12 160 116)">
+              <rect x="21" y="32" width="318" height="214" rx="13" fill="#13336d" stroke="#93b1d6" stroke-width="3"/>
+              <path d="M180 34v210M22 139h315M101 34v210M258 34v210" stroke="#7694bf" stroke-width="2.5" opacity=".8"/>
+              <rect x="34" y="46" width="292" height="186" rx="3" stroke="#ccdeee" stroke-width="2" stroke-dasharray="5 9" opacity=".6"/>
+              <path d="M176 23v231M182 23v231" stroke="white" stroke-width="4"/>
+              <path d="M174 29h9M174 44h9M174 59h9M174 74h9M174 89h9M174 104h9M174 119h9M174 134h9M174 149h9M174 164h9M174 179h9M174 194h9M174 209h9M174 224h9" stroke="white" stroke-width="1.5" opacity=".5"/>
+              <g fill="#fff"><circle cx="63" cy="90" r="9"/><circle cx="83" cy="186" r="9"/><circle cx="145" cy="146" r="9"/></g>
+              <g fill="#f04758"><circle cx="235" cy="86" r="9"/><circle cx="307" cy="141" r="9"/><circle cx="219" cy="199" r="9"/></g>
+            </g>
+            <g transform="translate(251 17)"><circle r="38" fill="#ffffff" stroke="#e2e7ef" stroke-width="2"/><path d="M-32 -7C-9 -3 10 14 5 34M-15 -34C-14 -14 -22 2 -36 12M32 -11C6 -3 -3 11 -9 37M32 14C15 1 -10 1 -25 23" stroke="#bd243d" stroke-width="3.5" stroke-linecap="round"/></g>
+          </svg>
+        </div>
+      </section>
+
+      <div id="flash" role="status" aria-live="polite" class="flash" hidden></div>
+      <section id="demo-banner" class="demo-banner demo-playground" aria-label="Demo mode tools" hidden>
+        <div class="demo-playground-head"><div><span class="demo-eyebrow">● SAFE PRACTICE MODE</span><h2>Try RallyRank without touching live data</h2><p>This is a separate sample session saved only in this browser. Check-ins, team assignments, match scores, and rating changes here will <strong>never</strong> affect your Supabase players.</p></div><span class="demo-sandbox-label">SANDBOX</span></div>
+        <div class="demo-playground-actions"><button type="button" class="demo-tool demo-tool-soft" data-action="demo-full">Full-capacity · 6v6</button><button type="button" class="demo-tool demo-tool-soft" data-action="demo-subs">28 players · 8 subs</button><button type="button" class="demo-tool demo-tool-primary" data-action="demo-generate">⚡ Preview teams</button><button type="button" class="demo-tool demo-tool-primary" data-action="demo-score">🏐 Simulate next match</button><button type="button" class="demo-tool demo-tool-quiet" id="demo-reset">↻ Reset sample data</button><button type="button" class="demo-tool demo-tool-exit" data-action="exit-demo" hidden>← Return to live</button></div>
+        <div class="demo-playground-hint" id="demo-hint">Choose a court format under Live Courts → Session Management, or use the shortcuts above to get started.</div>
+      </section>
+
+      <section id="view-signup" class="view" aria-labelledby="signup-title">
+        <div id="signup-body"></div>
+      </section>
+      <section id="view-courts" class="view active" aria-labelledby="courts-title">
+        <div id="courts-body"></div>
+      </section>
+      <section id="view-who" class="view" aria-labelledby="who-title">
+        <div id="who-body"></div>
+      </section>
+      <section id="view-leaderboard" class="view" aria-labelledby="leaderboard-title">
+        <div id="leaderboard-body"></div>
+      </section>
+      <section id="view-admin" class="view" aria-labelledby="admin-title">
+        <div id="admin-body"></div>
+      </section>
+    </main>
+    <dialog id="checkin-settings" class="session-settings-dialog" aria-labelledby="session-dialog-title" aria-describedby="session-dialog-subtitle">
+      <div class="session-dialog-shell">
+        <header class="session-dialog-header"><div><span class="session-dialog-eyebrow">ADMIN · MATCHDAY SETTINGS</span><h2 id="session-dialog-title">⚙ Session Management</h2><p id="session-dialog-subtitle">Tap a choice to save it instantly. No extra Save button.</p></div><button type="button" class="session-dialog-close" data-action="close-session-settings" aria-label="Close session settings">✕</button></header>
+        <div id="session-dialog-content" class="session-dialog-content"></div>
+        <footer class="session-dialog-footer"><span>✓ Saved choices sync to all devices. Publishing teams still requires confirmation.</span><button type="button" class="btn btn-primary btn-small" data-action="close-session-settings">Done</button></footer>
+      </div>
+    </dialog>
+    <dialog id="rotation-transfer-dialog" class="session-settings-dialog rotation-transfer-dialog" aria-labelledby="rotation-transfer-title">
+      <div class="session-dialog-shell">
+        <header class="session-dialog-header"><div><span class="session-dialog-eyebrow">ADMIN ONLY · NEXT SET</span><h2 id="rotation-transfer-title">👥 Manual player transfers</h2><p>Select specific players before rotating, or leave slots set to Random.</p></div><button type="button" id="rotation-transfer-close" class="session-dialog-close" data-action="close-rotation-transfers" aria-label="Close manual transfers">✕</button></header>
+        <div id="rotation-transfer-body" class="session-dialog-content"></div>
+        <footer class="session-dialog-footer"><button type="button" class="btn btn-secondary btn-small" data-action="random-rotation-transfers">🎲 All random</button><div class="session-dialog-actions"><button type="button" class="btn btn-secondary btn-small" data-action="close-rotation-transfers">Cancel</button><button type="button" class="btn btn-primary btn-small" data-action="save-rotation-transfers">✓ Use these transfers</button></div></footer>
+      </div>
+    </dialog>
+    <dialog id="registration-bulk-dialog" class="session-settings-dialog registration-bulk-dialog" aria-labelledby="registration-bulk-title">
+      <div class="session-dialog-shell">
+        <header class="session-dialog-header"><div><span class="session-dialog-eyebrow">ADMIN ONLY · CHECK-IN</span><h2 id="registration-bulk-title">☑ Bulk check-in from registration</h2><p>Match signup names to your saved RallyRank players. Review mismatches before checking in.</p></div><button type="button" class="session-dialog-close" data-action="close-bulk-registration" aria-label="Close bulk check-in">✕</button></header>
+        <div class="session-dialog-content bulk-dialog-content">
+          <label class="label-input" for="bulk-registration-text">Paste registered player names (one per line)</label>
+          <textarea class="field bulk-source" id="bulk-registration-text" spellcheck="false" rows="5" placeholder="Trenner Nolan
+Luis Rodriguez
+Kira Ferguson
+..."></textarea>
+          <div class="bulk-source-actions"><button type="button" class="btn btn-primary btn-small" data-action="bulk-match-names">⌕ Match names</button><label class="btn btn-secondary btn-small bulk-upload-label">📷 Import screenshot <input type="file" id="bulk-screenshot" accept="image/*" aria-label="Import registration screenshot" /></label></div>
+          <p class="bulk-ocr-hint" id="bulk-ocr-status" aria-live="polite">Screenshot recognition is optional and runs in your browser; review any misspelled names before checking in.</p>
+          <div class="bulk-batch-actions"><button type="button" class="btn btn-secondary btn-small" data-action="bulk-select-confident">✓ Select confident matches</button><button type="button" class="btn btn-secondary btn-small" data-action="bulk-clear-selection">Clear selection</button></div>
+          <div id="bulk-registration-results" aria-live="polite"></div>
+        </div>
+        <footer class="session-dialog-footer"><span id="bulk-selected-count">0 selected</span><div class="session-dialog-actions"><button type="button" class="btn btn-secondary btn-small" data-action="close-bulk-registration">Close</button><button type="button" id="bulk-checkin-apply" class="btn btn-primary btn-small" data-action="bulk-checkin-apply" disabled>✓ Check in 0 selected</button></div></footer>
+      </div>
+    </dialog>
+    <footer class="site-footer"><span>RALLYRANK <span class="footer-dot">●</span> MADE FOR THE COURT</span><span>V1.58 Classic</span></footer>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js?v=1.48"></script>
+  <script src="./matchmaking.js?v=1.51"></script>
+  <script src="./team-names.js?v=1.48"></script>
+  <script src="./team-display.js?v=1.51"></script>
+  <script src="./five-rotation.js?v=1.55"></script>
+  <script src="./registration-match.js?v=1.57"></script>
+  <script src="./app.js?v=1.58" defer></script>
+</body>
+</html>
