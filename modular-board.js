@@ -1,4 +1,4 @@
-/* RallyRank V1.64 - responsive court map / sideline display, shared by preview and public view. */
+/* RallyRank V1.69 - responsive court map / sideline display, shared by preview and public view. */
 (function(root){
 'use strict';
 const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -9,21 +9,36 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
    const teamTitle=t=>t?`Team ${(t.court-1)*config.teams_per_court+t.number}`:'Awaiting team';
    const roleCode=role=>({'Outside Hitter':'OH','Middle Blocker':'MB','Opposite':'OPP','Setter':'S','Libero':'L','Unspecified':'—'})[role]||role||'—';
    const preference=(label,role)=>`<span title="${safe(label)}: ${safe(role||'—')}" aria-label="${safe(label)}: ${safe(role||'—')}">${safe(roleCode(role))}</span>`;
-   const players=t=>(t?.players||[]).map(p=>{
+   // Rotate the bottom side 180 degrees without altering stored slots.
+   const showRoles=config.team_size===6&&config.assign_positions&&(preview||config.show_positions);
+   const courtOrder=(team,half)=>{
+     const roster=team?.players||[];
+     if(!showRoles||!roster.some(p=>p.assigned_position))return roster;
+     const positions=half==='left'
+       ? ['Setter','Libero','Outside Hitter','Outside Hitter','Opposite','Middle Blocker']
+       : ['Middle Blocker','Opposite','Outside Hitter','Outside Hitter','Libero','Setter'];
+     const remaining=roster.slice();
+     const ordered=positions.map(role=>{
+       const i=remaining.findIndex(p=>p.assigned_position===role);
+       return i<0?null:remaining.splice(i,1)[0];
+     });
+     return ordered.map(p=>p||remaining.shift()).filter(Boolean).concat(remaining);
+   };
+   const players=(t,half)=>courtOrder(t,half).map(p=>{
      const isSub=!!p.is_placeholder;
-     const assigned=config.team_size===6&&config.assign_positions&&(preview||config.show_positions)&&p.assigned_position;
+     const assigned=showRoles&&p.assigned_position;
      const pri=p.position||p.primary_position||null,sec=p.secondary_position||null;
      const fit=assigned&&!isSub?(pri===p.assigned_position||pri==='Flex'?'pref-green':sec===p.assigned_position||sec==='Flex'?'pref-yellow':'pref-red'):'';
      const details=config.show_preferences&&assigned&&!isSub&&(pri||sec)
        ? `<small class="preference-text">Pref. ${preference('Primary',pri)} › ${preference('Secondary',sec)}</small>`:'';
      return `<li class="court-person ${isSub?'court-sub':''}">
        <span class="court-person-line">${fit?`<span class="player-dot ${fit}" aria-hidden="true"></span>`:''}<span>${safe(isSub?'Sub needed':p.name)}</span></span>
-       ${assigned?`<small class="assigned-role">${safe(p.assigned_position)}</small>`:''}${details}
+       ${assigned?`<small class="assigned-role">${safe(assigned==='Opposite'?'Right Side':assigned)}</small>`:''}${details}
      </li>`;
    }).join('');
    const winButton=team=>canScore&&!preview&&team&&c.current&&c.active.length===2
      ? `<button type="button" class="court-win" data-action="winner" data-match="${safe(c.current.id)}" data-winner="${safe(team.id)}" aria-label="${safe(teamTitle(team))} won on Court ${c.court}">✓ Won</button>`:'';
-   const half=(team,letter)=>`<div class="court-half court-half-${letter}"><div class="court-half-head"><strong>${safe(teamTitle(team))}</strong>${winButton(team)}<span>${team?.players?.filter(p=>!p.is_placeholder).length||0}/${config.team_size}</span></div>${team&&showRosters?`<ul class="court-people">${players(team)}</ul>`:'<p class="court-empty-note">No team assigned</p>'}</div>`;
+   const half=(team,letter)=>`<div class="court-half court-half-${letter}"><div class="court-half-head"><strong>${safe(teamTitle(team))}</strong>${winButton(team)}<span>${team?.players?.filter(p=>!p.is_placeholder).length||0}/${config.team_size}</span></div>${team&&showRosters?`<ul class="court-people">${players(team,letter)}</ul>`:'<p class="court-empty-note">No team assigned</p>'}</div>`;
    const [a,b]=c.active;
    const nextA=c.nextPair[0],nextB=c.nextPair[1];
    const entering=c.nextPair.filter(t=>!c.active.some(a=>String(a.id)===String(t.id)));
