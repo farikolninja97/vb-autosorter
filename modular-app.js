@@ -94,6 +94,21 @@ function courtsScreen(){
  return `<div class="stack"><div class="panel"><div class="panel-head"><div><h2>Live courts & sideline</h2><p>Round ${state.session.round} · ${completed}/${state.matches.length} results recorded</p></div><span class="label-chip">● LIVE</span></div><div class="actions">${admin?`<button class="btn btn-primary" data-action="next" ${completed!==state.matches.length?'disabled':''}>Next round · Same settings</button><button class="btn btn-secondary" data-action="early">End round early & remake teams</button>`:''}${display?'':`<a class="btn btn-secondary" style="text-decoration:none" href="./index.html?display=1&amp;separate=1" target="_blank" rel="noopener" title="Open public display in a new tab">Open public display</a>`}</div></div>${boardHtml(state.teams||[],state.matches||[],liveOverflow())}${scoreCards(state.teams||[],state.matches||[],admin&&!display)}</div>`;
 }
 const tiers=[[1650,'Grandmaster'],[1550,'Master'],[1450,'Diamond'],[1350,'Emerald'],[1250,'Platinum'],[1150,'Gold'],[1050,'Silver'],[-Infinity,'Bronze']];
+  const RANK_GLYPHS={
+    crown:'<path d="M19 42 16 25l11 8 9-13 9 13 11-8-3 17Z"/><path d="M22 47h28"/>',
+    wings:'<path d="M35 22 23 16 12 20l10 10-9 5 16 8m8-21 12-6 11 4-10 10 9 5-16 8"/><path d="m36 27 6 10-6 11-6-11Z"/>',
+    triple:'<path d="m21 29 15-11 15 11-15 11Z"/><path d="m22 39 14 10 14-10m-25 9 11 8 11-8"/>',
+    diamond:'<path d="M23 24h26l9 12-22 20-22-20Z"/><path d="m23 24 13 32 13-32M14 36h44"/>',
+    emerald:'<path d="m36 14 18 12v22L36 59 18 48V26Z"/><path d="m18 26 18 11 18-11M36 37v22"/>',
+    spark:'<path d="m36 14 6 16 16 6-16 6-6 16-6-16-16-6 16-6Z"/>',
+    star:'<path d="m36 14 7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z"/>',
+    chevrons:'<path d="m18 25 18 14 18-14M18 39l18 14 18-14"/>',
+    bars:'<path d="M22 29v21m14-28v28m14-21v21"/>'
+  };
+  const glyphForTier={Challenger:'crown',Grandmaster:'wings',Master:'triple',Diamond:'diamond',Emerald:'emerald',Platinum:'spark',Gold:'star',Silver:'chevrons',Bronze:'bars'};
+  function rankEmblem(tier){
+    return `<svg class="rank-emblem rank-tier--${tier.toLowerCase()}" viewBox="0 0 72 72" aria-hidden="true" focusable="false"><path class="emblem-shadow" d="M36 3 62 17l-3 32L36 68 13 49 10 17Z"/><path class="emblem-shield" d="M36 7 58 20l-3 27-19 17-19-17-3-27Z"/><path class="emblem-core" d="M36 15 50 24l-2 19-12 12-12-12-2-19Z"/><g class="emblem-glyph" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">${RANK_GLYPHS[glyphForTier[tier]]}</g></svg>`;
+  }
 function standings(){
  if(!admin||display)return [];
  let eligible=0;
@@ -104,7 +119,7 @@ function standings(){
 }
 function rankTags(config=cstate()){
  if(!admin||display||config.separate!=='rank')return null;
- const index=new Map(standings().map(({p,place,tier})=>[String(p.id),`<small class="private-rank">#${place} · ${tier}<br>${fmt(p.mmr)} MMR</small>`]));
+ const index=new Map(standings().map(({p,place,tier})=>[String(p.id),`<small class="private-rank"><b class="rank-title">${rankEmblem(tier)}${tier}</b>#${place} · ${fmt(p.mmr)} MMR</small>`]));
  return p=>p&&!p.is_placeholder?index.get(String(p.id))||'':'';
 }
 function directory(leaders=false){
@@ -118,7 +133,7 @@ function directory(leaders=false){
  <div class="search-tools"><input class="field" id="directory-search" type="search" placeholder="Search names, positions or tiers" aria-label="Search profiles" autocomplete="off"></div>
  <div class="rank-list">${rows.map(({p,place,tier})=>`<div class="rank-row" data-filter="${safe([p.name,p.position,p.secondary_position,tier].join(' ').toLowerCase())}">
  <strong class="place">#${place}</strong><div class="rank-identity"><strong>${safe(p.name)}</strong><small>${safe(p.position||'Unspecified')}${leaders?'':' · '+safe(p.secondary_position||'Unspecified')+' · '+safe(p.gender||'Unspecified')}</small></div>
- <div class="rating"><b>${tier}</b><small>${fmt(p.mmr)} MMR</small></div><span class="record">${Number(p.wins||0)}W · ${Number(p.losses||0)}L</span>
+ <div class="rating">${rankEmblem(tier)}<b>${tier}</b><small>${fmt(p.mmr)} MMR</small></div><span class="record">${Number(p.wins||0)}W · ${Number(p.losses||0)}L</span>
  <button class="btn btn-secondary btn-sm" data-action="profile-edit" data-player="${safe(p.id)}" aria-label="Edit ${safe(p.name)}">Edit</button></div>`).join('')}</div>
  <p id="no-profiles" ${rows.length?'hidden':''}>No matching players.</p></section>`;
 }
