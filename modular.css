@@ -111,3 +111,15 @@
  font-variant-numeric:tabular-nums;
 }
 .court-half-head span{padding-inline:10px;font-size:17px}
+
+/* Sideline assignments use the same colors as the court markers. */
+.sideline-route{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:6px 6px 6px 11px;background:#142641;color:#fff;text-decoration:none;font-weight:800;font-size:17px;border-radius:9px}
+.sideline-route span{white-space:nowrap}
+.sideline-route span[aria-hidden]{font-size:24px;line-height:1}
+.route-destination{background:#087365;padding:5px 9px;border-radius:6px}
+[data-destination="1"] .route-destination{background:#1565c0}
+[data-destination="2"] .route-destination{background:#bf3044}
+.sideline-route:hover .route-destination,.sideline-route:focus-visible .route-destination{text-decoration:underline}
+.sideline-team small{font-size:14px;font-weight:650;margin:7px 0 9px}
+.visual-court-card{scroll-margin-top:12px}
+.visual-court-card:target{outline:3px solid var(--primary);outline-offset:2px}
