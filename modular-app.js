@@ -215,10 +215,49 @@ function profileDialog(id){
  };
  modal.showModal();
 }
+// Compare the old and new views so typing and background refreshes stay still.
+function motionSnapshot(){
+ const checks=new Map();
+ document.querySelectorAll('#player-list [data-checkin]').forEach(input=>checks.set(input.dataset.checkin,input.closest('.player-choice').classList.contains('checked')));
+ const courts=new Map();
+ document.querySelectorAll('.visual-court-card').forEach(card=>{
+   courts.set(card.dataset.court,card.querySelector('.rotation-followup')?.textContent+'|'+card.querySelector('.court-playing-field').textContent);
+ });
+ const winners=new Set(Array.from(document.querySelectorAll('.winner-label'),el=>el.closest('.game-head').textContent));
+ return {checks,courts,winners,count:$('.stat-count')?.textContent,screen:$('#workspace').dataset.screen};
+}
+function motionAfterRender(old,screen){
+ const host=$('#workspace');
+ host.dataset.screen=screen;
+ const cards=host.querySelectorAll('.visual-court-card');
+ for(const card of cards){
+   if(card.querySelector('.court-state')?.textContent==='PLAYING')card.classList.add('match-live');
+ }
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden)return;
+ if(old.screen!==screen)host.firstElementChild?.classList.add('view-arrival');
+ const count=$('.stat-count');
+ if(count&&old.count&&old.count!==count.textContent)count.classList.add('count-update');
+ for(const input of host.querySelectorAll('[data-checkin]')){
+   const was=old.checks.get(input.dataset.checkin);
+   if(was!==undefined&&was!==input.checked)input.closest('.player-choice').classList.add('check-update');
+ }
+ cards.forEach((card,i)=>{
+   const last=old.courts.get(card.dataset.court);
+   const current=card.querySelector('.rotation-followup')?.textContent+'|'+card.querySelector('.court-playing-field').textContent;
+   if(last!==current){
+     card.style.setProperty('--arrival-delay',Math.min(i,3)*45+'ms');
+     card.classList.add('court-update');
+   }
+ });
+ if(old.screen===screen)for(const label of host.querySelectorAll('.winner-label')){
+   if(!old.winners.has(label.closest('.game-head').textContent))label.classList.add('win-update');
+ }
+}
 function render(){if(!state)return;
+ const old=motionSnapshot();
  if(view!=='teams'||!admin||display||playing()||!active())resetEditor();
  else{selection=null;endDrag();}
- makeHeader();const target=display||!admin?'courts':view;const html=target==='leaderboard'?directory(true):target==='players'?directory():admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():courtsScreen();$('#workspace').innerHTML=html;}
+ makeHeader();const target=display||!admin?'courts':view;const html=target==='leaderboard'?directory(true):target==='players'?directory():admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():courtsScreen();$('#workspace').innerHTML=html;motionAfterRender(old,target);}
 function resetWorkspace(){
  importEpoch++;
  resetEditor();
@@ -659,6 +698,20 @@ if(db&&!display)db.auth.onAuthStateChange?.(event=>{
 });
 boot();
 // Public display updates across devices; do not erase admin edits or score inputs.
-setInterval(async()=>{if((admin&&!display)||busy||document.activeElement?.closest?.('form[data-score]'))return;try{await reload();render();}catch(e){}},10000);
+let polling=false;
+setInterval(async()=>{
+ if(admin||busy||polling)return;
+ polling=true;
+ try{
+   const before=JSON.stringify(state);
+   await reload();
+   if(!admin&&!busy&&before!==JSON.stringify(state)){
+     const expanded=Array.from(document.querySelectorAll('.games-by-court details'),d=>d.open);
+     render();
+     document.querySelectorAll('.games-by-court details').forEach((d,i)=>{if(i<expanded.length)d.open=expanded[i];});
+   }
+ }catch(_){}
+ finally{polling=false;}
+},10000);
 window.RallyModularDiagnostics={getState:()=>state,getDemo:()=>demo,getView:()=>view,build:()=>generate(),setDemo:()=>startDemo()};
 })();

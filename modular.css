@@ -242,3 +242,32 @@
  .registration-review .review-entry select{grid-column:2;max-width:none;width:100%;font-size:16px}
  .registration-review .review-entry input{width:18px;height:18px}
 }
+
+/* Motion is decorative. All names, controls, and scores remain in place. */
+.brand-ball{flex:none;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+ .btn,.court-win,.nav-item,.player-choice,.sideline-route,.top-link{transition:background-color .16s,box-shadow .16s,filter .16s,scale .12s}
+ .btn:active:not(:disabled),.court-win:active,.nav-item:active{scale:.97}
+ .identity:hover .brand-ball{animation:rr-roll .62s ease-out}
+ .view-arrival{animation:rr-arrive .2s ease-out}
+ .check-update,.count-update{animation:rr-check .58s ease-out}
+ .court-update .visual-court-header{animation:rr-court .85s ease-out var(--arrival-delay)}
+ .court-update .court-people{animation:rr-arrive .28s ease-out var(--arrival-delay) backwards}
+ .win-update{animation:rr-win .6s ease-out}
+ dialog[open]{animation:rr-dialog .17s ease-out}
+ .display-mode .brand-ball{animation:rr-float 7s ease-in-out infinite}
+ .display-mode .match-live .court-icon{animation:rr-pulse 3s ease-out infinite}
+ .display-mode .match-live .court-icon.court-red{--signal:#ee536270}
+ .display-mode .match-live .court-icon.court-neutral{--signal:#33a99570}
+ .display-mode .sideline-route span[aria-hidden]{animation:rr-arrow 4s ease-in-out infinite}
+}
+@keyframes rr-roll{from{transform:rotate(-120deg)}to{transform:rotate(0)}}
+@keyframes rr-arrive{from{opacity:.72;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rr-dialog{from{opacity:.65;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+@keyframes rr-check{0%{box-shadow:inset 0 0 0 2px #219b9666;background:#22b79c30}100%{box-shadow:inset 0 0 0 0 transparent}}
+@keyframes rr-court{from{background-color:#38a9ff38}to{background-color:transparent}}
+@keyframes rr-win{from{background-color:#47cc864d;box-shadow:0 0 0 5px #47cc864d}to{box-shadow:0 0 0 0 transparent}}
+@keyframes rr-float{0%,55%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3px) rotate(28deg)}}
+@keyframes rr-pulse{0%{box-shadow:0 0 0 0 var(--signal,#2983e480)}65%,100%{box-shadow:0 0 0 8px transparent}}
+@keyframes rr-arrow{0%,60%,100%{transform:translateX(0)}78%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.switch,.switch::before{transition:none}}
