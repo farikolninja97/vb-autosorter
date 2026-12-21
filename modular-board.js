@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,preview=false,showRosters=true}){
+function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,preview=false,showRosters=true,canScore=false}){
  const core=root.RallyModularCore;if(!core)throw Error('Court planner is unavailable.');
  const board=core.courtBoardState(teams,matches,config,overflow,checkedCount);
  const perCourt=board.courts.map(c=>{
@@ -21,7 +21,9 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
        ${assigned?`<small class="assigned-role">${safe(p.assigned_position)}</small>`:''}${details}
      </li>`;
    }).join('');
-   const half=(team,letter)=>`<div class="court-half court-half-${letter}"><div class="court-half-head"><strong>${safe(teamTitle(team))}</strong><span>${team?.players?.filter(p=>!p.is_placeholder).length||0}/${config.team_size}</span></div>${team&&showRosters?`<ul class="court-people">${players(team)}</ul>`:'<p class="court-empty-note">No team assigned</p>'}</div>`;
+   const winButton=team=>canScore&&!preview&&team&&c.current&&c.active.length===2
+     ? `<button type="button" class="court-win" data-action="winner" data-match="${safe(c.current.id)}" data-winner="${safe(team.id)}" aria-label="${safe(teamTitle(team))} won on Court ${c.court}">✓ Won</button>`:'';
+   const half=(team,letter)=>`<div class="court-half court-half-${letter}"><div class="court-half-head"><strong>${safe(teamTitle(team))}</strong>${winButton(team)}<span>${team?.players?.filter(p=>!p.is_placeholder).length||0}/${config.team_size}</span></div>${team&&showRosters?`<ul class="court-people">${players(team)}</ul>`:'<p class="court-empty-note">No team assigned</p>'}</div>`;
    const [a,b]=c.active;
    const nextA=c.nextPair[0],nextB=c.nextPair[1];
    const entering=c.nextPair.filter(t=>!c.active.some(a=>String(a.id)===String(t.id)));

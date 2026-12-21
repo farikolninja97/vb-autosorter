@@ -133,3 +133,21 @@
  .app-top-actions{width:100%;justify-content:space-between;flex-wrap:wrap}
  .app-top-actions .top-link{min-height:40px;display:inline-flex;align-items:center}
 }
+
+/* One winner shortcut per active side */
+.court-win,.confirm-win{
+ background:#076244;color:white;font-weight:800;border:1px solid #064f39;
+ border-radius:8px;cursor:pointer;box-shadow:0 2px 4px #381f123d;
+}
+.court-win{min-height:44px;font-size:16px;padding:5px 12px;margin-right:auto}
+.court-win:hover,.confirm-win:hover{background:#044c34}
+#confirm-result{margin:auto;width:min(380px,calc(100% - 28px));max-height:90dvh;border:1px solid var(--stroke);border-radius:18px;background:var(--paper);color:var(--ink);padding:22px;box-shadow:0 16px 60px #08182b44}
+#confirm-result::backdrop{background:#08192e99}
+#confirm-result h2{margin:8px 0 4px}
+#confirm-result p{color:var(--soft)}
+.result-buttons,.result-scores{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.result-buttons button{min-height:46px;flex:auto}
+.result-scores label{flex:1;min-width:0;font-weight:700}
+.result-scores input{display:block;width:100%;font-size:18px;margin-top:5px}
+#confirm-result .result-error{margin-top:10px;color:var(--ink);font-weight:700}
+@container(max-width:330px){.court-half-head:has(.court-win) strong{padding-inline:7px;font-size:17px}.court-win{padding-inline:8px}}

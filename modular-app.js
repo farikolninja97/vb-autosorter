@@ -54,7 +54,7 @@ function renderMembers(team,preview=false,config=cstate()){const displayPosition
 function courtCards(teams,preview=false,config=cstate()){const n=Math.max(0,...teams.map(t=>t.court));return Array.from({length:n},(_,i)=>{const ct=i+1;return `<section class="court-block"><div class="court-top"><h3>${ct===1?'🔵':ct===2?'🔴':'🏐'} Court ${ct}</h3><span>${config.team_size}v${config.team_size}</span></div><div class="court-teams">${teams.filter(t=>t.court===ct).map(t=>`<article class="team-tile"><h4>${safe(names(t))}</h4>${renderMembers(t,preview,config)}</article>`).join('')}</div></section>`;}).join('');}
 function boardHtml(teams,matches,overflow=[],preview=false,config=cstate(),attendance=null){
  const count=attendance===null?(admin?state?.signups?.length:state?.session?.checked_in):attendance;
- return window.RallyCourtBoard.render({teams,matches,config,overflow,preview,checkedCount:count});
+ return window.RallyCourtBoard.render({teams,matches,config,overflow,preview,canScore:admin&&!display&&playing()&&!preview,checkedCount:count});
 }
 function draftBoard(){
  if(!draft)return '';
@@ -92,6 +92,7 @@ function courtsScreen(){
 function playersScreen(){if(!active())return createScreen();return `<div class="page-grid"><section class="panel"><div class="panel-head"><h2>Player profiles</h2><span class="label-chip">${state.players?.length||0} saved</span></div><div class="search-tools"><input class="field" id="player-search" type="search" placeholder="Search player profiles…" value="${safe(search)}"><button class="btn btn-secondary" data-view="checkin">Check-in</button></div><div class="player-list">${listPlayers().filter(p=>p.name.toLowerCase().includes(search.toLowerCase())).slice(0,200).map(p=>`<div class="player-choice"><span><strong>${safe(p.name)}</strong><small>${safe(p.position||'Unspecified')} · ${safe(p.secondary_position||'Unspecified')} · ${safe(p.gender||'Unspecified')}</small></span></div>`).join('')}</div></section><aside class="panel"><h3>+ Add a new profile</h3><p class="muted" style="margin:7px 0 15px">${demo?'Practice profiles stay on this device.':'Saved players are available for future matchdays.'}</p><form id="add-player" class="stack"><label class="field-label">Full name<input class="field" name="name" required maxlength="65" placeholder="Player name"></label><label class="field-label">Initial MMR<input class="field" name="mmr" type="number" min="100" max="4000" value="1200" required></label><label class="field-label">Primary position<select class="field" name="position">${escapeOpt(POSITIONS,'Unspecified')}</select></label><label class="field-label">Secondary position<select class="field" name="secondary">${escapeOpt(POSITIONS,'Unspecified')}</select></label><label class="field-label">Gender<select class="field" name="gender">${escapeOpt(GENDERS,'Unspecified')}</select></label><button class="btn btn-primary" type="submit">Create & check in</button></form></aside></div>`;}
 function render(){if(!state)return;makeHeader();const target=display||!admin?'courts':view;const html=admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():target==='players'?playersScreen():courtsScreen();$('#workspace').innerHTML=html;}
 function resetWorkspace(){
+ $('#confirm-result')?.close();
  draft=null;search='';bulkText='';bulkReview=null;bulkSelected.clear();showAll=false;
  document.querySelector('#organizer-tools')?.remove();
 }
@@ -165,6 +166,54 @@ async function bulkImportScreenshot(file){
 function bulkStart(){bulkText=$('#bulk-text')?.value||'';const matcher=window.RallyRegistrationMatch;if(!matcher){notice('Name matching library unavailable.',true);return;}const parsed=matcher.parseNames(bulkText);bulkReview=parsed.names.map(name=>({name,result:matcher.match(name,listPlayers())}));bulkSelected.clear();const allocated=new Set(checkedIds());bulkReview.forEach((item,i)=>{const p=item.result.candidates?.[0];if(item.result.status==='matched'&&p&&!allocated.has(String(p.id))){bulkSelected.set(i,p.id);allocated.add(String(p.id));}});render();notice(`${bulkReview.length} registration names reviewed. Confirm uncertain matches before checking in.`);}
 async function bulkSave(){if(!bulkReview)return;const ids=[...bulkSelected.values()].filter(Boolean);if(ids.length!==new Set(ids.map(String)).size){notice('The same player was selected for two registration names. Fix the duplicate before continuing.',true);return;}const already=checkedIds();const newIds=ids.filter(x=>!already.has(String(x)));if(!newIds.length){notice('No new players selected.',true);return;}
  await change(async()=>{if(demo){newIds.forEach(id=>demoCheckin(id,true));}else await rpc('vmm_modular_bulk_checkin',{p_session_id:state.session.id,p_player_ids:newIds});bulkReview=null;bulkSelected.clear();bulkText='';},`${newIds.length} players checked in together.`);}
+function confirmResult(mid,winner){
+ if(!admin||display||busy||!playing()||document.querySelector('#confirm-result'))return;
+ const m=state.matches.find(x=>String(x.id)===String(mid));
+ if(!m||m.winner_team_id)return;
+ const pair=[m.team_a_id,m.team_b_id].map(id=>state.teams.find(t=>String(t.id)===String(id)));
+ if(pair.some(t=>!t))return;
+ const chosen=pair.find(t=>String(t.id)===String(winner));
+ if(!chosen)return;
+ const opponent=pair.find(t=>t!==chosen);
+ const scores=cstate().scoring_mode!=='winner';
+ const original=Array.from(document.querySelectorAll('form[data-score]')).find(f=>f.dataset.score===String(mid));
+ const dialog=document.createElement('dialog');
+ dialog.id='confirm-result';
+ dialog.setAttribute('aria-labelledby','result-title');
+ dialog.innerHTML=`<div class="eyebrow">Court ${safe(m.court)} · Game ${safe(m.order)}</div>
+ <h2 id="result-title">Did ${safe(names(chosen))} win?</h2>
+ <p>Against ${safe(names(opponent))} · Round ${safe(state.session.round)}</p>
+ ${scores?`<div class="result-scores">${pair.map((t,i)=>`<label>${safe(names(t))}${t===chosen?' ✓':''}<input class="field" type="number" inputmode="numeric" min="0" max="99" required name="${i?'b':'a'}"></label>`).join('')}</div>`:''}
+ <p class="result-error" role="alert" hidden></p>
+ <div class="result-buttons"><button type="button" class="btn btn-secondary" autofocus>Cancel</button><button type="button" class="btn confirm-win">Confirm win</button></div>`;
+ document.body.append(dialog);
+ const [cancel,confirm]=dialog.querySelectorAll('button');
+ const inputs=Array.from(dialog.querySelectorAll('input'));
+ for(const input of inputs)input.value=original?.elements[input.name]?.value||'';
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ cancel.onclick=()=>dialog.close();
+ confirm.onclick=async()=>{
+   if(!admin||display||busy||!dialog.open||!state.matches.includes(m)||m.winner_team_id){dialog.close();return;}
+   let score;
+   if(scores){
+     try{
+       if(inputs.some(i=>!i.checkValidity()))throw Error('Enter both final scores.');
+       score=core.validateScore(inputs[0].value,inputs[1].value,cstate().target_score);
+       if(pair[score.winner==='a'?0:1]!==chosen)throw Error('The scores favor the other team. Check the scores or cancel and select the other winner.');
+     }catch(err){const msg=dialog.querySelector('.result-error');msg.textContent=err.message;msg.hidden=false;return;}
+   }
+   confirm.disabled=true;
+   dialog.close();
+   await change(async()=>{
+     if(scores){
+       if(demo)demoScore(m.id,score.a,score.b);
+       else await rpc('vmm_modular_score',{p_match_id:m.id,p_score_a:score.a,p_score_b:score.b});
+     }else if(demo)demoResult(m.id,chosen.id,null,null);
+     else await rpc('vmm_modular_winner',{p_match_id:m.id,p_winner_team_id:chosen.id});
+   },names(chosen)+' won. Courts and sideline updated.');
+ };
+ dialog.showModal();
+}
 function wire(){
  if(display){
    document.body.classList.add('display-mode');
@@ -204,7 +253,7 @@ function wire(){
  case 'publish':await publish();break;
  case 'next':await changeRound(false);break;
  case 'early':await changeRound(true);break;
- case 'winner':{const mid=btn.dataset.match,winner=btn.dataset.winner;if(!mid||!winner)return;await change(async()=>{if(demo)demoResult(mid,winner,null,null);else await rpc('vmm_modular_winner',{p_match_id:mid,p_winner_team_id:winner});},'Winner saved. Courts and sideline updated.');break;}
+ case 'winner':confirmResult(btn.dataset.match,btn.dataset.winner);break;
  case 'undo':if(admin){const mid=btn.dataset.match;await change(async()=>{if(demo)demoUndo(mid);else await rpc('vmm_modular_undo',{p_match_id:mid});},'Last score undone.');}break;
  }});
  document.addEventListener('input',e=>{if(e.target.id==='player-search'){const el=e.target;search=el.value;const from=el.selectionStart;const list=$('#player-list');const scroll=list?.scrollTop||0;render();const next=$('#player-search');next?.focus();next?.setSelectionRange(from,from);const newlist=$('#player-list');if(newlist)newlist.scrollTop=scroll;}else if(e.target.id==='bulk-text'){bulkText=e.target.value;}});
@@ -215,7 +264,13 @@ function wire(){
  document.addEventListener('submit',async e=>{const form=e.target;if(!['login-form','session-create','add-player'].includes(form.id)&&!form.dataset.score)return;e.preventDefault();const values=new FormData(form);if(form.id==='login-form'){try{if(!db)throw Error('Supabase is not configured.');const {error}=await db.auth.signInWithPassword({email:String(values.get('email')),password:String(values.get('password'))});if(error)throw error;await boot();if(admin){$('#login-panel').hidden=true;notice('Organizer signed in.');}}catch(err){notice(err.message,true);}return;}
  if(form.id==='session-create'){await change(async()=>{if(demo){state=demoSeed();state.session.title=String(values.get('title')).trim();storeDemo();}else await rpc('vmm_modular_start',{p_title:String(values.get('title')).trim()});view='checkin';},'Today’s session started. Check in your players.');return;}
  if(form.id==='add-player'){const name=String(values.get('name')||'').trim(),mmr=Number(values.get('mmr'));if(name.length<2||!Number.isInteger(mmr)||mmr<100||mmr>4000){notice('Enter a valid name and rating.',true);return;}await change(async()=>{if(demo){const p={id:uid(),name,mmr,position:String(values.get('position')),secondary_position:String(values.get('secondary')),gender:String(values.get('gender')),wins:0,losses:0};state.players.push(p);demoCheckin(p.id,true);storeDemo();}else await rpc('vmm_modular_add_player',{p_session_id:state.session.id,p_name:name,p_mmr:mmr,p_position:String(values.get('position')),p_secondary:String(values.get('secondary')),p_gender:String(values.get('gender'))});},'Player created and checked in.');return;}
- if(form.dataset.score){const mid=form.dataset.score;try{core.validateScore(values.get('a'),values.get('b'),cstate().target_score);}catch(err){notice(err.message,true);return;}await change(async()=>{if(demo)demoScore(mid,values.get('a'),values.get('b'));else await rpc('vmm_modular_score',{p_match_id:mid,p_score_a:Number(values.get('a')),p_score_b:Number(values.get('b'))});},'Score saved. No extra confirmation needed.');}
+ if(form.dataset.score){
+   const m=state.matches.find(x=>String(x.id)===form.dataset.score);
+   if(!m||!admin||display)return;
+   try{const v=core.validateScore(values.get('a'),values.get('b'),cstate().target_score);
+     confirmResult(m.id,v.winner==='a'?m.team_a_id:m.team_b_id);
+   }catch(err){notice(err.message,true);}
+ }
  });
 }
 async function boot(){try{const theme=localStorage.getItem('rallyrank-modular-theme');if(['light','dark'].includes(theme))document.documentElement.dataset.theme=theme;}catch(e){}
