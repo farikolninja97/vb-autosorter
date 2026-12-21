@@ -1,10 +1,13 @@
-/* RallyRank V1.69 - responsive court map / sideline display, shared by preview and public view. */
+/* RallyRank V1.70 - responsive court map / sideline display, shared by preview and public view. */
 (function(root){
 'use strict';
 const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,preview=false,showRosters=true,canScore=false}){
+function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,preview=false,showRosters=true,canScore=false,slots=null}){
  const core=root.RallyModularCore;if(!core)throw Error('Court planner is unavailable.');
  const board=core.courtBoardState(teams,matches,config,overflow,checkedCount);
+ const movable=p=>preview&&slots?.has(p);
+ const attrs=p=>movable(p)?` data-slot="${safe(slots.get(p))}" tabindex="0" role="button" aria-pressed="false"`:'';
+ const grip=p=>movable(p)?'<b class="swap-grip" aria-hidden="true">⠿</b>':'';
  const perCourt=board.courts.map(c=>{
    const teamTitle=t=>t?`Team ${(t.court-1)*config.teams_per_court+t.number}`:'Awaiting team';
    const roleCode=role=>({'Outside Hitter':'OH','Middle Blocker':'MB','Opposite':'OPP','Setter':'S','Libero':'L','Unspecified':'—'})[role]||role||'—';
@@ -31,7 +34,7 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
      const fit=assigned&&!isSub?(pri===p.assigned_position||pri==='Flex'?'pref-green':sec===p.assigned_position||sec==='Flex'?'pref-yellow':'pref-red'):'';
      const details=config.show_preferences&&assigned&&!isSub&&(pri||sec)
        ? `<small class="preference-text">Pref. ${preference('Primary',pri)} › ${preference('Secondary',sec)}</small>`:'';
-     return `<li class="court-person ${isSub?'court-sub':''}">
+     return `<li class="court-person ${isSub?'court-sub':''}"${attrs(p)}>${grip(p)}
        <span class="court-person-line">${fit?`<span class="player-dot ${fit}" aria-hidden="true"></span>`:''}<span>${safe(isSub?'Sub needed':p.name)}</span></span>
        ${assigned?`<small class="assigned-role">${safe(assigned==='Opposite'?'Right Side':assigned)}</small>`:''}${details}
      </li>`;
@@ -54,11 +57,11 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
    const count=team.players.filter(p=>!p.is_placeholder).length;
    const when=game?(game===c.next?'Up next · ':'')+'Game '+game.order:c.matches.length?'Done for this round':'Waiting for schedule';
    const heading=game?`<a class="sideline-route" href="#court-${court}" aria-label="${title}, view Court ${court}"><span>${title}</span><span aria-hidden="true">→</span><span class="route-destination">${'Court '+court}</span></a>`:`<strong>${title} · Court ${court}</strong>`;
-   return `<div class="sideline-team" data-destination="${court}">${heading}<small>${safe(when)} · ${count}/${config.team_size} players</small><div class="sideline-names">${team.players.map(p=>`<span class="${p.is_placeholder?'sideline-open':''}">${safe(p.is_placeholder?'✳ Sub needed':p.name)}</span>`).join('')}</div></div>`;
+   return `<div class="sideline-team" data-destination="${court}">${heading}<small>${safe(when)} · ${count}/${config.team_size} players</small><div class="sideline-names">${team.players.map(p=>`<span class="${p.is_placeholder?'sideline-open':''}"${attrs(p)}>${grip(p)}${safe(p.is_placeholder?'✳ Sub needed':p.name)}</span>`).join('')}</div></div>`;
  }).join('');
  const planning=!teams.length&&!matches.length;
- const overflowNames=board.overflowPlayers.slice(0,50).map(p=>`<span>${safe(p.name||p)}</span>`).join('');
- const remaining=board.overflowPlayers.length>50?`<details class="more-sideline"><summary>Show ${board.overflowPlayers.length-50} more names</summary><div class="sideline-names">${board.overflowPlayers.slice(50).map(p=>`<span>${safe(p.name||p)}</span>`).join('')}</div></details>`:'';
+ const overflowNames=board.overflowPlayers.slice(0,50).map(p=>`<span${attrs(p)}>${grip(p)}${safe(p.name||p)}</span>`).join('');
+ const remaining=board.overflowPlayers.length>50?`<details class="more-sideline"><summary>Show ${board.overflowPlayers.length-50} more names</summary><div class="sideline-names">${board.overflowPlayers.slice(50).map(p=>`<span${attrs(p)}>${grip(p)}${safe(p.name||p)}</span>`).join('')}</div></details>`:'';
  return `<div class="court-map" data-used-courts="${board.usedCourts}" data-waiting="${board.waitingCount}"><div class="board-metrics"><span><strong>${board.usedCourts}</strong> / ${config.courts} active courts</span><span><strong>${board.playingCount}</strong> playing now</span><span><strong>${board.waitingCount}</strong> waiting on sideline</span></div><div class="board-areas"><div class="visual-courts">${perCourt}</div><aside class="sideline-panel"><div class="sideline-header"><div><div class="sideline-eyebrow">SIDELINE</div><h3>Team assignments</h3></div><span class="sideline-total">${board.waitingCount}</span></div>${waitingTeamCards}${board.overflowCount?`<div class="sideline-overflow"><strong>${planning?'Checked in · awaiting teams':'Overflow · checked in, not playing'}</strong><small>${board.overflowCount} waiting ${planning?'for team creation':'for the next team draw'}</small><div class="sideline-names">${overflowNames||'<span>See organizer for names</span>'}</div>${remaining}</div>`:''}${!board.waitingCount?'<p class="sideline-none">Everyone is on a court right now.</p>':''}</aside></div></div>`;
 }
 const api={render};root.RallyCourtBoard=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;

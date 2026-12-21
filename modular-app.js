@@ -23,7 +23,7 @@ async function reload(){if(demo){loadDemo();return;}if(!db){state={session:null,
  const st=await rpc(asAdmin?'vmm_modular_admin_state':'vmm_modular_public_state');
  if(asAdmin!==(admin&&!display)||demo)return;
  state=st||{session:null,teams:[],matches:[]};}
-async function change(action,okMessage='Saved.'){if(busy)return;busy=true;try{await action();await reload();draft=null;render();if(okMessage)notice(okMessage);}catch(e){notice(e.message||String(e),true);}finally{busy=false;}}
+async function change(action,okMessage='Saved.'){if(busy)return;busy=true;try{await action();await reload();draft=null;resetEditor();render();if(okMessage)notice(okMessage);}catch(e){notice(e.message||String(e),true);}finally{busy=false;}}
 function listPlayers(){return (state?.players||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));}
 function checkedIds(){return new Set((state?.signups||[]).map(String));}
 function checkedProfiles(){const ids=checkedIds();return listPlayers().filter(p=>ids.has(String(p.id)));}
@@ -54,7 +54,7 @@ function renderMembers(team,preview=false,config=cstate()){const displayPosition
 function courtCards(teams,preview=false,config=cstate()){const n=Math.max(0,...teams.map(t=>t.court));return Array.from({length:n},(_,i)=>{const ct=i+1;return `<section class="court-block"><div class="court-top"><h3>${ct===1?'🔵':ct===2?'🔴':'🏐'} Court ${ct}</h3><span>${config.team_size}v${config.team_size}</span></div><div class="court-teams">${teams.filter(t=>t.court===ct).map(t=>`<article class="team-tile"><h4>${safe(names(t))}</h4>${renderMembers(t,preview,config)}</article>`).join('')}</div></section>`;}).join('');}
 function boardHtml(teams,matches,overflow=[],preview=false,config=cstate(),attendance=null){
  const count=attendance===null?(admin?state?.signups?.length:state?.session?.checked_in):attendance;
- return window.RallyCourtBoard.render({teams,matches,config,overflow,preview,canScore:admin&&!display&&playing()&&!preview,checkedCount:count});
+ return window.RallyCourtBoard.render({teams,matches,config,overflow,preview,slots:preview?slotMap():null,canScore:admin&&!display&&playing()&&!preview,checkedCount:count});
 }
 function draftBoard(){
  if(!draft)return '';
@@ -68,9 +68,9 @@ function liveOverflow(){
 }
 function teamsScreen(){if(!active())return createScreen();if(playing()){return `<div class="panel"><h2>Teams already published</h2><p class="muted" style="margin:8px 0 14px">View live courts to enter scores or end the round.</p><button class="btn btn-primary" data-view="courts">Open Live Courts</button></div>`;}
  let body='',s=state.session;const min=(state.signups||[]).length>=cstate().teams_per_court;
- if(draft){body=`<div class="summary-strip"><span class="label-chip">PRIVATE PREVIEW · ROUND ${s.round}</span><span class="pill">${draft.summary.teams} teams</span><span class="pill">${draft.summary.subs} subs</span><span class="pill">${draft.overflow.length} overflow</span></div>${draftBoard()}${draft.overflow.length?`<div class="panel"><h3>⏳ Overflow this round</h3><div class="bench-list" style="margin-top:8px">${draft.overflow.map(p=>`<span>${safe(p.name)}</span>`).join('')}</div></div>`:''}<div class="actions" style="margin-top:15px"><button class="btn btn-primary" data-action="publish">Publish teams & start matches</button><button class="btn btn-secondary" data-action="generate">🎲 Randomize again</button><button class="btn btn-quiet" data-action="discard">Discard</button></div>`;}
+ if(draft){body=`<div class="summary-strip"><span class="label-chip">PRIVATE PREVIEW · ROUND ${s.round}</span><span class="pill">${draft.summary.teams} teams</span><span class="pill">${draft.summary.subs} subs</span><span class="pill">${draft.overflow.length} overflow</span></div>${draftBoard()}${draft.overflow.length&&!editing?`<div class="panel"><h3>⏳ Overflow this round</h3><div class="bench-list" style="margin-top:8px">${draft.overflow.map(p=>`<span>${safe(p.name)}</span>`).join('')}</div></div>`:''}<div class="actions" style="margin-top:15px"><button class="btn btn-primary" data-action="publish">Publish teams & start matches</button><button class="btn btn-secondary" data-action="generate">🎲 Randomize again</button><button class="btn btn-quiet" data-action="discard">Discard</button></div>`;}
  else body=`<div class="empty-state"><h2>Generate teams from today's check-ins</h2><p>RallyRank will use your current court count and enabled rules. You'll review the teams before anybody sees them.</p><div class="actions"><button class="btn btn-primary" data-action="generate" ${min?'':'disabled'}>🎲 Generate random teams</button><button class="btn btn-secondary" data-view="setup">Edit match settings</button></div>${!min?`<div class="inline-alert">Check in at least ${cstate().teams_per_court} players for one court.</div>`:''}</div>`;
- return `<section class="panel"><div class="panel-head"><div class="panel-title"><span class="panel-step">3</span><div><h2>Team creation</h2><p>${fmt((state.signups||[]).length)} checked in · ${cstate().team_size}v${cstate().team_size} · ${cstate().courts} available courts</p></div></div></div>${body}</section>`;}
+ return `<section class="panel"><div class="panel-head"><div class="panel-title"><span class="panel-step">3</span><div><h2><button id="team-creation" type="button">Team creation</button></h2><p>${fmt((state.signups||[]).length)} checked in · ${cstate().team_size}v${cstate().team_size} · ${cstate().courts} available courts</p></div></div></div>${editorTools()}${body}</section>`;}
 function scoreCards(teams,matches,editable){
  const byId=new Map(teams.map(t=>[String(t.id),t]));const config=cstate();
  return `<div class="games-by-court">${Array.from(new Set(matches.map(m=>m.court))).sort((a,b)=>a-b).map(court=>{
@@ -90,8 +90,12 @@ function courtsScreen(){
  return `<div class="stack"><div class="panel"><div class="panel-head"><div><h2>Live courts & sideline</h2><p>Round ${state.session.round} · ${completed}/${state.matches.length} results recorded</p></div><span class="label-chip">● LIVE</span></div><div class="actions">${admin?`<button class="btn btn-primary" data-action="next" ${completed!==state.matches.length?'disabled':''}>Next round · Same settings</button><button class="btn btn-secondary" data-action="early">End round early & remake teams</button>`:''}${display?'':`<a class="btn btn-secondary" style="text-decoration:none" href="./index.html?display=1&amp;separate=1" target="_blank" rel="noopener" title="Open public display in a new tab">Open public display</a>`}</div></div>${boardHtml(state.teams||[],state.matches||[],liveOverflow())}${scoreCards(state.teams||[],state.matches||[],admin&&!display)}</div>`;
 }
 function playersScreen(){if(!active())return createScreen();return `<div class="page-grid"><section class="panel"><div class="panel-head"><h2>Player profiles</h2><span class="label-chip">${state.players?.length||0} saved</span></div><div class="search-tools"><input class="field" id="player-search" type="search" placeholder="Search player profiles…" value="${safe(search)}"><button class="btn btn-secondary" data-view="checkin">Check-in</button></div><div class="player-list">${listPlayers().filter(p=>p.name.toLowerCase().includes(search.toLowerCase())).slice(0,200).map(p=>`<div class="player-choice"><span><strong>${safe(p.name)}</strong><small>${safe(p.position||'Unspecified')} · ${safe(p.secondary_position||'Unspecified')} · ${safe(p.gender||'Unspecified')}</small></span></div>`).join('')}</div></section><aside class="panel"><h3>+ Add a new profile</h3><p class="muted" style="margin:7px 0 15px">${demo?'Practice profiles stay on this device.':'Saved players are available for future matchdays.'}</p><form id="add-player" class="stack"><label class="field-label">Full name<input class="field" name="name" required maxlength="65" placeholder="Player name"></label><label class="field-label">Initial MMR<input class="field" name="mmr" type="number" min="100" max="4000" value="1200" required></label><label class="field-label">Primary position<select class="field" name="position">${escapeOpt(POSITIONS,'Unspecified')}</select></label><label class="field-label">Secondary position<select class="field" name="secondary">${escapeOpt(POSITIONS,'Unspecified')}</select></label><label class="field-label">Gender<select class="field" name="gender">${escapeOpt(GENDERS,'Unspecified')}</select></label><button class="btn btn-primary" type="submit">Create & check in</button></form></aside></div>`;}
-function render(){if(!state)return;makeHeader();const target=display||!admin?'courts':view;const html=admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():target==='players'?playersScreen():courtsScreen();$('#workspace').innerHTML=html;}
+function render(){if(!state)return;
+ if(view!=='teams'||!admin||display||playing()||!active())resetEditor();
+ else{selection=null;endDrag();}
+ makeHeader();const target=display||!admin?'courts':view;const html=admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():target==='players'?playersScreen():courtsScreen();$('#workspace').innerHTML=html;}
 function resetWorkspace(){
+ resetEditor();
  $('#confirm-result')?.close();
  draft=null;search='';bulkText='';bulkReview=null;bulkSelected.clear();showAll=false;
  document.querySelector('#organizer-tools')?.remove();
@@ -136,7 +140,7 @@ function setupSetting(key,value){
    await change(async()=>{if(demo){state.session.config=o;storeDemo();}else await rpc('vmm_modular_settings',{p_session_id:state.session.id,p_config:o});},'Matchday settings saved.');
  });return settingsQueue;
 }
-function generate(){if(!admin||playing())return;try{draft=core.chooseTeams(checkedProfiles(),cstate(),state.history?.map(x=>x.players||[])||[]);view='teams';render();notice(`${draft.summary.teams} new teams generated. Review before publishing.`);}catch(e){notice(e.message,true);}}
+function generate(){if(!admin||playing())return;try{swaps=[];draft=core.chooseTeams(checkedProfiles(),cstate(),state.history?.map(x=>x.players||[])||[]);view='teams';render();notice(`${draft.summary.teams} new teams generated. Review before publishing.`);}catch(e){notice(e.message,true);}}
 async function publish(){if(!draft||!admin)return;if(!confirm(`Publish ${draft.teams.length} teams and start Round ${state.session.round}?`))return;const plan=draft;await change(async()=>{if(demo){const base=plan.teams.map(t=>({...t,id:uid(),players:t.players.map(p=>({...p}))}));const matches=core.matchesFor(base,plan.config).map(m=>({id:uid(),court:m.court,order:m.order,team_a_id:m.a.id,team_b_id:m.b.id,score_a:null,score_b:null,winner_team_id:null}));state.teams=base;state.matches=matches;state.session.status='playing';state.session.checked_in=state.signups.length;storeDemo();}else await rpc('vmm_modular_publish',{p_session_id:state.session.id,p_teams:plan.teams.map(t=>({court:t.court,number:t.number,players:t.players.map(p=>({id:p.is_placeholder?null:p.id,role:p.assigned_position||null}))}))});view='courts';},'Teams published. Scores can be entered directly from Live Courts.');}
 async function changeRound(early=false){if(!playing())return;if(early&&!confirm('End this round early? Already saved scores and MMR will remain. Unplayed games stay unscored.'))return;await change(async()=>{if(demo){state.history.push(...state.teams.filter(t=>state.matches.some(m=>m.winner_team_id&&[m.team_a_id,m.team_b_id].includes(t.id))).map(t=>({players:t.players.filter(p=>!p.is_placeholder).map(p=>p.id)})));state.session.round++;state.session.status='open';state.teams=[];state.matches=[];storeDemo();}else await rpc('vmm_modular_next',{p_session_id:state.session.id,p_early:early});view='checkin';},early?'Round ended early. Results preserved; everybody stays checked in.':'New round ready. Check-ins and settings carried over.');}
 async function bulkImportScreenshot(file){
@@ -214,6 +218,143 @@ function confirmResult(mid,winner){
  };
  dialog.showModal();
 }
+// Manual edits belong only to the current organizer's unpublished draft.
+let editing=false,unlockCount=0,selection=null,drag=null,swaps=[];
+function endDrag(){
+ if(!drag)return;
+ cancelAnimationFrame(drag.frame);
+ drag.ghost?.remove();
+ drag.over?.classList.remove('swap-over');
+ drag=null;
+}
+function resetEditor(){
+ endDrag();editing=false;selection=null;swaps=[];unlockCount=0;
+}
+function canEdit(){return admin&&!display&&!busy&&view==='teams'&&active()&&!playing();}
+function editorTools(){
+ if(!editing)return '';
+ return `<div class="swap-tools"><div><strong>Manual swaps</strong><p id="swap-status" role="status">${draft?'Drag a player or tap two cards to swap. Positions stay in place.':'Generate teams to move players.'}</p></div><div class="actions"><button class="btn btn-secondary btn-sm" data-edit="undo" ${swaps.length?'':'disabled'}>Undo swap</button><button class="btn btn-primary btn-sm" data-edit="done">Done</button></div></div>`;
+}
+function slotMap(){
+ if(!editing||!draft)return null;
+ const map=new Map();
+ draft.teams.forEach((t,i)=>t.players.forEach((p,j)=>map.set(p,i+'-'+j)));
+ draft.overflow.forEach((p,j)=>map.set(p,'o-'+j));
+ return map;
+}
+function slot(key){
+ const [team,j]=key.split('-');
+ const list=team==='o'?draft.overflow:draft.teams[team].players;
+ return {list,j,player:list[j]};
+}
+function exchange(a,b,undo=false){
+ if(!canEdit()||!editing||!draft||a===b)return;
+ const x=slot(a),y=slot(b);
+ const blocked=(from,to)=>!from.player.is_placeholder&&to.player.is_placeholder&&from.list!==to.list&&from.list.filter(p=>!p.is_placeholder).length===1;
+ if(!undo&&(blocked(x,y)||blocked(y,x))){
+   $('#swap-status').textContent='Each team needs at least one player.';return;
+ }
+ if(x.player.is_placeholder&&y.player.is_placeholder)return;
+ x.list[x.j]={...y.player,assigned_position:x.player.assigned_position||null};
+ y.list[y.j]={...x.player,assigned_position:y.player.assigned_position||null};
+ if(!undo)swaps.push([a,b]);
+ selection=null;
+ const expanded=$('.more-sideline')?.open;
+ render();
+ if(expanded&&$('.more-sideline'))$('.more-sideline').open=true;
+ $('#swap-status').textContent=undo?'Swap undone.':(x.player.name||'Sub')+' ↔ '+(y.player.name||'Sub')+' · Preview only';
+}
+function pick(key){
+ if(selection&&key&&key!==selection){exchange(selection,key);return;}
+ selection=key===selection?null:key;
+ for(const el of document.querySelectorAll('[data-slot]'))el.setAttribute('aria-pressed',String(el.dataset.slot===selection));
+ $('#swap-status').textContent=selection?(slot(selection).player.name||'Sub')+' selected. Tap another card.':'Drag a player or tap two cards to swap.';
+}
+function wireEditor(){
+ const host=$('#workspace');
+ // Resolve touch taps on release, even if the browser suppresses a click after a drag.
+ let touch=null,lastTouch=null;
+ const tappable='[data-edit],[data-slot]';
+ host.addEventListener('pointerdown',e=>{
+   if(e.pointerType!=='touch'||!editing||!e.isPrimary)return;
+   touch={target:e.target.closest(tappable),x:e.clientX,y:e.clientY,id:e.pointerId};
+ });
+ document.addEventListener('pointercancel',()=>{touch=null;});
+ host.addEventListener('pointerup',e=>{
+   if(!touch||touch.id!==e.pointerId)return;
+   const t=touch;touch=null;
+   if(!t.target||drag?.ghost||Math.hypot(e.clientX-t.x,e.clientY-t.y)>8)return;
+   if(document.elementFromPoint(e.clientX,e.clientY)?.closest(tappable)!==t.target)return;
+   lastTouch={target:t.target,time:Date.now()};
+   t.target.click();
+ });
+ host.addEventListener('click',e=>{
+   if(!canEdit())return;
+   if(e.isTrusted&&e.detail&&lastTouch&&Date.now()-lastTouch.time<600&&lastTouch.target===e.target.closest(tappable))return;
+   if(e.target.closest('#team-creation')){
+     if(editing)return;
+     unlockCount++;
+     if(unlockCount===5){editing=true;unlockCount=0;render();}
+     return;
+   }
+   if(!editing)return;
+   const command=e.target.closest('[data-edit]')?.dataset.edit;
+   if(command==='done'){resetEditor();render();return;}
+   if(command==='undo'&&swaps.length){exchange(...swaps.pop(),true);return;}
+   const card=e.target.closest('[data-slot]');
+   if(card)pick(card.dataset.slot);
+ });
+ document.addEventListener('keydown',e=>{
+   if(!editing||!canEdit())return;
+   if(e.key==='Escape'){endDrag();pick(null);return;}
+   if(e.target.matches('[data-slot]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click();}
+ });
+ // Mouse users can drag anywhere. A touch grip leaves the rest of the card scrollable.
+ host.addEventListener('pointerdown',e=>{
+   const card=e.target.closest('[data-slot]');
+   if(!card||!editing||!canEdit()||!e.isPrimary||e.button!==0)return;
+   if(e.pointerType==='touch'&&!e.target.closest('.swap-grip'))return;
+   drag={card,id:e.pointerId,x:e.clientX,y:e.clientY};
+ });
+ function track(){
+   if(!drag?.ghost)return;
+   const {x,y,ghost}=drag;
+   if(y<55||y>innerHeight-55)window.scrollBy(0,y<55?-12:12);
+   ghost.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-125%)';
+   const over=document.elementFromPoint(x,y)?.closest('[data-slot]');
+   if(over!==drag.over){
+     drag.over?.classList.remove('swap-over');drag.over=over;
+     over?.classList.add('swap-over');
+   }
+   drag.frame=requestAnimationFrame(track);
+ }
+ document.addEventListener('pointermove',e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   if(!drag.ghost){
+     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+     drag.card.setPointerCapture(e.pointerId);
+     const ghost=document.createElement('div');ghost.className='swap-ghost';
+     ghost.textContent=slot(drag.card.dataset.slot).player.name||'Sub needed';
+     document.body.append(ghost);drag.ghost=ghost;track();
+   }
+   drag.x=e.clientX;drag.y=e.clientY;
+ });
+ document.addEventListener('pointerup',e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const {card,ghost}=drag;
+   const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-slot]');
+   endDrag();
+   if(!ghost)return;
+   // Ignore the click synthesized after a drag, including a cancelled drop.
+   const suppress=ev=>{ev.preventDefault();ev.stopImmediatePropagation();};
+   document.addEventListener('click',suppress,{capture:true,once:true});
+   setTimeout(()=>document.removeEventListener('click',suppress,true),0);
+   if(target){const move=()=>{if(card.isConnected&&target.isConnected)exchange(card.dataset.slot,target.dataset.slot);};if(e.pointerType==="touch")setTimeout(move,0);else move();}
+ });
+ document.addEventListener('pointercancel',endDrag);
+ window.addEventListener('blur',endDrag);
+}
+
 function wire(){
  if(display){
    document.body.classList.add('display-mode');
@@ -231,6 +372,7 @@ function wire(){
    });
    return;
  }
+ wireEditor();
  const a=$('#auth-toggle');a.addEventListener('click',()=>{if(admin){const choices=document.querySelector('#organizer-tools');if(choices)choices.remove();else{const d=document.createElement('div');d.id='organizer-tools';d.className='notice';d.innerHTML='<button class="btn btn-secondary btn-sm" data-action="demo">'+(demo?'Exit Demo':'▶ Demo Mode')+'</button> <button class="btn btn-secondary btn-sm" data-action="logout">Sign out</button>';document.querySelector('.page-main').prepend(d);}return;}$('#login-panel').hidden=!$('#login-panel').hidden;});
  $('#theme-mode').addEventListener('click',()=>{const dark=document.documentElement.dataset.theme==='dark';document.documentElement.dataset.theme=dark?'light':'dark';localStorage.setItem('rallyrank-modular-theme',dark?'light':'dark');});
  document.addEventListener('click',async e=>{const viewBtn=e.target.closest('[data-view]');if(viewBtn){setView(viewBtn.dataset.view);return;}const btn=e.target.closest('[data-action]');if(!btn||busy)return;const action=btn.dataset.action;switch(action){
@@ -249,7 +391,7 @@ function wire(){
  case 'bulk-save':await bulkSave();break;
  case 'bulk-clear':bulkReview=null;bulkSelected.clear();bulkText='';render();break;
  case 'generate':generate();break;
- case 'discard':draft=null;render();break;
+ case 'discard':resetEditor();draft=null;render();break;
  case 'publish':await publish();break;
  case 'next':await changeRound(false);break;
  case 'early':await changeRound(true);break;
