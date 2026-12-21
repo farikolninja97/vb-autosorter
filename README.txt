@@ -1,3 +1,3 @@
-RallyRank V1.72 | Update from V1.71
-Upload the contents of github-pages/ to your existing site root. Verify V1.72 in the footer. No additional Supabase changes or icon assets needed.
-Organizer-only rank shields appear beside each tier in Players and Leaderboard. Choose Separate by rank for check-in, court and sideline icons.
+RallyRank V1.73 | Update from V1.72
+Upload the contents of github-pages/ to the existing GitHub Pages root. Keep config.js in place. Refresh and verify V1.73 in the footer. No Supabase changes.
+Check-in rows now expand to fit names and rank badges. On narrow screens the badge moves below the name and position. Checking a player in or out keeps the list at the same scroll position.

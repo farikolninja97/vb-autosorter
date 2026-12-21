@@ -23,7 +23,11 @@ async function reload(){if(demo){loadDemo();return;}if(!db){state={session:null,
  const st=await rpc(asAdmin?'vmm_modular_admin_state':'vmm_modular_public_state');
  if(asAdmin!==(admin&&!display)||demo)return;
  state=st||{session:null,teams:[],matches:[]};}
-async function change(action,okMessage='Saved.'){if(busy)return;busy=true;try{await action();await reload();draft=null;resetEditor();render();if(okMessage)notice(okMessage);}catch(e){notice(e.message||String(e),true);}finally{busy=false;}}
+async function change(action,okMessage='Saved.',keepList=false){if(busy)return;busy=true;try{await action();await reload();draft=null;resetEditor();
+ const offset=keepList?$('#player-list')?.scrollTop:undefined;
+ render();
+ if(offset!==undefined&&$('#player-list'))$('#player-list').scrollTop=offset;
+ if(okMessage)notice(okMessage);}catch(e){notice(e.message||String(e),true);}finally{busy=false;}}
 function listPlayers(){return (state?.players||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));}
 function checkedIds(){return new Set((state?.signups||[]).map(String));}
 function checkedProfiles(){const ids=checkedIds();return listPlayers().filter(p=>ids.has(String(p.id)));}
@@ -524,9 +528,11 @@ function wire(){
  }});
  document.addEventListener('input',e=>{if(e.target.id==='directory-search'){filterDirectory(e.target.value);return;}if(e.target.id==='player-search'){const el=e.target;search=el.value;const from=el.selectionStart;const list=$('#player-list');const scroll=list?.scrollTop||0;render();const next=$('#player-search');next?.focus();next?.setSelectionRange(from,from);const newlist=$('#player-list');if(newlist)newlist.scrollTop=scroll;}else if(e.target.id==='bulk-text'){bulkText=e.target.value;}});
  document.addEventListener('change',async e=>{const el=e.target;if(el.id==='bulk-screenshot'){await bulkImportScreenshot(el.files?.[0]);return;}if(el.dataset.setting){const value=el.type==='checkbox'?el.checked:(['team_size','courts','teams_per_court','target_score'].includes(el.dataset.setting)?Number(el.value):el.value);await setupSetting(el.dataset.setting,value);}else if(el.dataset.checkin){const pid=el.dataset.checkin,checked=el.checked;
+
  settingsQueue=settingsQueue.catch(()=>{}).then(()=>change(async()=>{
   if(demo)demoCheckin(pid,checked);else await rpc('vmm_modular_checkin',{p_session_id:state.session.id,p_player_id:pid,p_checked:checked});
- },'Check-in updated.'));await settingsQueue;}else if(el.dataset.bulkCheck!==undefined){const i=Number(el.dataset.bulkCheck);if(el.checked){const sel=document.querySelector(`[data-bulk-pick="${i}"]`);if(sel?.value)bulkSelected.set(i,sel.value);else{el.checked=false;notice('Choose the matching profile before selecting this name.',true);}}else bulkSelected.delete(i);}else if(el.dataset.bulkPick!==undefined){const i=Number(el.dataset.bulkPick);if(bulkSelected.has(i)){if(el.value)bulkSelected.set(i,el.value);else bulkSelected.delete(i);}}});
+ },'Check-in updated.',true));await settingsQueue;
+ }else if(el.dataset.bulkCheck!==undefined){const i=Number(el.dataset.bulkCheck);if(el.checked){const sel=document.querySelector(`[data-bulk-pick="${i}"]`);if(sel?.value)bulkSelected.set(i,sel.value);else{el.checked=false;notice('Choose the matching profile before selecting this name.',true);}}else bulkSelected.delete(i);}else if(el.dataset.bulkPick!==undefined){const i=Number(el.dataset.bulkPick);if(bulkSelected.has(i)){if(el.value)bulkSelected.set(i,el.value);else bulkSelected.delete(i);}}});
  document.addEventListener('submit',async e=>{const form=e.target;if(!['login-form','session-create'].includes(form.id)&&!form.dataset.score)return;e.preventDefault();const values=new FormData(form);if(form.id==='login-form'){try{if(!db)throw Error('Supabase is not configured.');const {error}=await db.auth.signInWithPassword({email:String(values.get('email')),password:String(values.get('password'))});if(error)throw error;await boot();if(admin){$('#login-panel').hidden=true;notice('Organizer signed in.');}}catch(err){notice(err.message,true);}return;}
  if(form.id==='session-create'){await change(async()=>{if(demo){state=demoSeed();state.session.title=String(values.get('title')).trim();storeDemo();}else await rpc('vmm_modular_start',{p_title:String(values.get('title')).trim()});view='checkin';},'Today’s session started. Check in your players.');return;}
  if(form.dataset.score){
