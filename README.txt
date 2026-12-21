@@ -1,3 +1,4 @@
-RallyRank V1.64 | Update from V1.63
-Upload all three files inside github-pages/ to the existing GitHub Pages root. Keep config.js and maple.svg in place. No Supabase changes.
-Refresh and verify V1.64 in the footer. Tap a sideline assignment to jump to its court.
+RallyRank V1.65 | Update from V1.64
+Upload all three files from github-pages/ to the existing GitHub Pages root. Leave config.js and other files in place. No Supabase migration is needed.
+Refresh and check the footer for V1.65. Public display opens in a separate tab. Use Exit display to return. Direct kiosk links return to Matchday in the same tab.
+For unattended shared screens use a signed-out browser profile. Exit display does not sign you out.
