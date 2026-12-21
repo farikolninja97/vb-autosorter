@@ -1,5 +1,5 @@
-RallyRank V1.74 | Update from V1.73
-Upload the contents of github-pages/ to your existing site root. Leave config.js and maple.svg in place. Verify V1.74 in the footer. No Supabase changes.
-Team creation automatically generates a private preview when enough players are checked in. Reopening it preserves the current draft. Randomize again replaces the draft. Publish when ready.
-Team averages exclude sub openings and update after swaps. They appear only in the organizer preview.
-Finished teams leave the sideline and waiting count. Once every result is in, End round · Same settings opens a new private preview with the same attendance and settings.
+RallyRank V1.75 | Update from V1.74
+Upload the contents of github-pages/ to your existing GitHub Pages root. Keep config.js. Refresh and verify V1.75. No Supabase changes.
+Go to Check in > Bulk check-in > Import screenshots. Choose one or more images under 12 MB each. Recognition runs locally using English text recognition. An internet connection is needed to load the recognition library and language files.
+Start with Auto detect. For difficult images use Member list with photos, Plain list or Two equal columns. Crop away unrelated text or paste names if needed.
+Review the editable list and suggested profiles. After changing text, press Match names again. Overlapping screenshots are deduplicated by normalized name. Check for people who share names. Only Check in selected matches adds attendance.

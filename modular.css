@@ -231,3 +231,14 @@
  .court-half-head:has(.team-average) strong,.court-half-head:has(.team-average) span{font-size:16px;padding-inline:7px}
  .court-half-head .team-average{font-size:13px;padding-inline:5px}
 }
+
+/* Make long imported names and matching choices readable on phones. */
+.registration-input{min-height:150px;line-height:1.45;resize:vertical}
+#ocr-layout{margin:4px 0 10px}
+.review-entry>span{min-width:0;overflow-wrap:anywhere}
+.review-entry select{min-width:0}
+@media(max-width:540px){
+ .registration-review .review-entry{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;margin:12px 0}
+ .registration-review .review-entry select{grid-column:2;max-width:none;width:100%;font-size:16px}
+ .registration-review .review-entry input{width:18px;height:18px}
+}

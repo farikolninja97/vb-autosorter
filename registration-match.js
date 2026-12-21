@@ -1,8 +1,8 @@
-/* RallyRank V1.57 - private, client-side registration name matching.
+/* RallyRank V1.75 - private, client-side registration name matching.
    Never checks anyone in or creates profiles; all actions require admin review. */
 (function(root){
   'use strict';
-  const clean=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+  const clean=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replace(/[^\p{L}0-9]+/gu,' ').trim().replace(/\s+/g,' ');
   const parts=s=>clean(s).split(' ').filter(Boolean);
   function distance(a,b){
     if(!a)return b.length;if(!b)return a.length;
@@ -41,18 +41,23 @@
     return 0;
   }
   function parseNames(input){
-    let text=String(input??'').replace(/\r/g,'\n');
-    const chunks=text.includes('\n')||text.includes(';')?text.split(/[\n;]+/):text.split(/\s*,\s*(?=[A-Za-z])/);
+    const text=String(input??'').replace(/\r/g,'\n');
     const seen=new Set(),names=[];let duplicates=0;
-    for(let raw of chunks){
-      let name=raw.replace(/^[\s\u2713\u2714✔☑●•\-*+\d.):]+/g,'')
-        .replace(/\s*[✓✔☑]\s*$/g,'').replace(/\s+/g,' ').trim();
-      if(!name || name.length>65)continue;
-      if(/^(?:who.?s playing|player roster|registered players|waitlist(?:ed)?|search|all available|registered|players|check.?in|names?|total|\d+ registered|\d+ waitlisted)\b/i.test(name))continue;
-      if(/\b(?:registered\s*(?:players)?|waitlisted|players?\s*\d+)\b/i.test(name)&&/\d/.test(name))continue;
-      if(!/[a-z]{2}/i.test(name))continue;
-      const key=clean(name);if(seen.has(key)){duplicates++;continue;}seen.add(key);
-      names.push(name.slice(0,50));
+    const rows=text.split(/[\n;\t]+| {3,}/);
+    for(let raw of rows){
+      let line=raw.trim().replace(/^(?:\s*(?:[•●✓✔☑□◆*+|–—-]|\[[ xX✓]?\]|#?\d+[.)\-:]?\s+))+/gu,'').trim();
+      if(!line||/^(?:@|added by\b|invited by\b|joined\b|last active\b|active now|online\b|offline\b|admin$|moderator$|member[s]?\b|participants?\b|contacts?\b|friends?\b|people\b|search\b|group members|who.?s playing|player roster|registered players|waitlist(?:ed)?\b|all available|registered\b|players\b|check.?in\b|names?\b|total\b|\d+\s*(?:registered|waitlisted|members?|players?|people)\b)/i.test(line))continue;
+      if(/(?:added|invited)\s+by\b/i.test(line)&&!/^\p{L}+[\s-]+\p{L}+\s+[·•|]/u.test(line))continue;
+      line=line.replace(/\s+(?:@|[·•|]|\S+@|\(?\d{3}[-). ]|\b(?:registered|waitlisted|confirmed|checked in|online|active now)\b).*$/i,'')
+        .replace(/\s+\d+\s*(?:m|h|d|mins?|hours?)\s*$/i,'').replace(/^[^\p{L}]+|[^\p{L}\p{M}.]+$/gu,'').trim();
+      if(!line||/[\d@_:/]|\p{L}\.\p{L}{2,}/u.test(line))continue;
+      const chunks=line.includes(',')&&(!text.includes('\n')||line.split(',').every(x=>x.trim().includes(' ')))?line.split(','):[line.replace(/^([^,]+),\s*(.+)$/,'$2 $1')];
+      for(const item of chunks){
+        const name=item.replace(/\s+/g,' ').trim();
+        if(!name||name.length>65||name.split(' ').length>7||!/(?:\p{L}.*){2}/u.test(name))continue;
+        const key=clean(name)||name.toLowerCase();if(seen.has(key)){duplicates++;continue;}seen.add(key);
+        names.push(name.slice(0,50));
+      }
     }
     return {names,duplicates};
   }

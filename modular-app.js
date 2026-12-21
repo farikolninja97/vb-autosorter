@@ -45,7 +45,7 @@ function createScreen(){return `<div class="session-start"><section class="panel
 function checkinScreen(){if(!active())return createScreen();const tags=rankTags();const names=listPlayers().filter(p=>!search||p.name.toLowerCase().includes(search.toLowerCase())||String(p.position||'').toLowerCase().includes(search.toLowerCase()));const checks=checkedIds(),filtered=showAll?names:names.slice(0,150);let matched='';
  if(bulkReview){const cats={matched:[],review:[],unmatched:[]};for(const item of bulkReview){cats[item.result.status].push(item);}matched=`<div class="registration-review">${[['matched','Confident matches'],['review','Possible matches — review first'],['unmatched','Names not found — search or create profile']].map(([group,title])=>cats[group].length?`<div class="review-group"><strong>${safe(title)} · ${cats[group].length}</strong>${cats[group].map((item,i)=>{const original=bulkReview.indexOf(item);const candidates=item.result.candidates;return `<div class="review-entry"><input type="checkbox" data-bulk-check="${original}" ${bulkSelected.has(original)?'checked':''} ${group==='unmatched'&&!candidates.length?'disabled':''}><span>${safe(item.name)}</span><select data-bulk-pick="${original}" aria-label="Match profile for ${safe(item.name)}"><option value="">Choose profile…</option>${(group==='unmatched'?listPlayers():candidates).map(p=>`<option value="${safe(p.id)}" ${String(bulkSelected.get(original)||item.result.suggestedId)===String(p.id)?'selected':''}>${safe(p.name)}</option>`).join('')}</select></div>`;}).join('')}</div>`:'').join('')}</div><div class="panel-actions"><button class="btn btn-primary" type="button" data-action="bulk-save">Check in selected matches</button><button class="btn btn-secondary" type="button" data-action="bulk-clear">Clear review</button></div>`;}
  return `<div class="page-grid"><div class="stack"><section class="panel"><div class="panel-head"><div><div class="panel-title"><span class="panel-step">1</span><h2>Check in players</h2></div><p>Tap names to check in or out. The list stays scrollable.</p></div><span class="label-chip">${checks.size} checked in</span></div><div class="search-tools"><input class="field" id="player-search" type="search" placeholder="Search names or positions…" autocomplete="off" value="${safe(search)}"><button class="btn btn-secondary" type="button" data-action="toggle-all">${showAll?'Show less':'See all'}</button></div><div class="player-list" id="player-list">${filtered.map(p=>`<label class="player-choice ${checks.has(String(p.id))?'checked':''}"><input type="checkbox" data-checkin="${safe(p.id)}" ${checks.has(String(p.id))?'checked':''} ${playing()?'disabled':''}><span><strong>${safe(p.name)}</strong><small>${safe(p.position||'Unspecified')}</small>${tags?.(p)||''}</span></label>`).join('')||'<p class="small-note" style="padding:10px">No players found. Add a profile under Players.</p>'}</div><div class="panel-actions"><span class="small-note">${names.length} matching profiles${!showAll&&names.length>150?' · showing 150':''}</span><button class="btn btn-primary" type="button" data-view="setup" ${playing()?'disabled':''}>Next: Match settings</button></div></section>
- <section class="panel"><div class="panel-head"><div><h3>Bulk check-in from registration</h3><p>Paste names from your registration site. Check suggested matches before adding them.</p></div></div><textarea id="bulk-text" class="field registration-input" placeholder="Trenner Noland\nLuis Rodriguez\nJose Alvarez">${safe(bulkText)}</textarea><div class="panel-actions"><button class="btn btn-secondary" type="button" data-action="bulk-match" ${playing()?'disabled':''}>Match registration names</button><label class="btn btn-secondary btn-sm bulk-upload-label">📷 Import screenshot<input id="bulk-screenshot" type="file" accept="image/*" ${playing()?'disabled':''} hidden></label></div><p class="small-note" style="margin-top:8px" id="ocr-status">Screenshot recognition runs on your device and may misspell names. Always review matches.</p>${matched}</section></div>
+ <section class="panel"><div class="panel-head"><div><h3>Bulk check-in</h3><p>Paste a list or import screenshots. Review the names before checking anyone in.</p></div></div><textarea id="bulk-text" class="field registration-input" placeholder="Trenner Noland\nLuis Rodriguez\nJose Alvarez">${safe(bulkText)}</textarea><label class="field-label">Screenshot layout<select class="field" id="ocr-layout"><option value="auto">Auto detect</option><option value="social">Member list with photos</option><option value="single">Plain list</option><option value="two">Two equal columns</option></select></label><div class="panel-actions"><button class="btn btn-secondary" type="button" data-action="bulk-match" ${playing()?'disabled':''}>Match names</button><label class="btn btn-secondary btn-sm bulk-upload-label">📷 Import screenshots<input multiple id="bulk-screenshot" type="file" accept="image/*" ${playing()?'disabled':''} hidden></label></div><p class="small-note" style="margin-top:8px" id="ocr-status">Screenshot recognition runs on your device and may misspell names. Always review matches.</p>${matched}</section></div>
  <aside class="stack"><section class="panel"><div class="panel-head"><h3>Today's attendance</h3><span class="label-chip">${checks.size} players</span></div>${summaryBox()}<p class="small-note" style="margin-top:13px">Attendance stays checked in across all rounds today.</p></section><section class="panel"><h3>New player?</h3><p class="muted" style="margin:10px 0">Create their profile and check them in without leaving the matchday.</p><button class="btn btn-secondary btn-full" data-view="players">+ Add or manage players</button></section></aside></div>`;}
 const settingField=(id,label,values,current,helper='')=>`<label class="field-label">${label}<select class="field" data-setting="${id}">${values.map(x=>`<option value="${x[0]}" ${String(current)===String(x[0])?'selected':''}>${safe(x[1])}</option>`).join('')}</select>${helper?`<small class="small-note">${safe(helper)}</small>`:''}</label>`;
 const toggle=(id,title,description,checked,disabled=false)=>`<div class="setting-row"><label for="config-${id}"><strong>${safe(title)}</strong><small>${safe(description)}</small></label><input type="checkbox" class="switch" id="config-${id}" data-setting="${id}" ${checked?'checked':''} ${disabled?'disabled':''} aria-label="${safe(title)}"></div>`;
@@ -220,6 +220,7 @@ function render(){if(!state)return;
  else{selection=null;endDrag();}
  makeHeader();const target=display||!admin?'courts':view;const html=target==='leaderboard'?directory(true):target==='players'?directory():admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():courtsScreen();$('#workspace').innerHTML=html;}
 function resetWorkspace(){
+ importEpoch++;
  resetEditor();
  $('#confirm-result')?.close();$('#profile-dialog')?.close();
  draft=null;search='';bulkText='';bulkReview=null;bulkSelected.clear();showAll=false;
@@ -280,32 +281,117 @@ async function changeRound(early=false){
  if(early&&!confirm('End this round early? Already saved scores and MMR will remain. Unplayed games stay unscored.'))return;const ended=await change(async()=>{if(demo){state.history.push(...state.teams.filter(t=>state.matches.some(m=>m.winner_team_id&&[m.team_a_id,m.team_b_id].includes(t.id))).map(t=>({players:t.players.filter(p=>!p.is_placeholder).map(p=>p.id)})));state.session.round++;state.session.status='open';state.teams=[];state.matches=[];storeDemo();}else await rpc('vmm_modular_next',{p_session_id:state.session.id,p_early:early});},'');
  if(ended)openTeams();
 }
-async function bulkImportScreenshot(file){
- if(!file||!admin||playing())return;
- if(!file.type.startsWith('image/')||file.size>12*1024*1024){notice('Choose an image smaller than 12 MB.',true);return;}
- const out=$('#ocr-status');if(out)out.textContent='Reading screenshot on this device…';
- try{
-  if(!window.Tesseract)await new Promise((resolve,reject)=>{
-   const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-   script.onload=resolve;script.onerror=()=>reject(Error('OCR could not load. You can paste names instead.'));document.head.appendChild(script);
-  });
-  const url=URL.createObjectURL(file);
-  const picture=await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('Could not open image.'));image.src=url;}).finally(()=>URL.revokeObjectURL(url));
-  const texts=[],cols=picture.width>=550?2:1;
-  for(let i=0;i<cols;i++){
-   const left=Math.floor(i*picture.width/cols),right=Math.floor((i+1)*picture.width/cols);
-   const canvas=document.createElement('canvas');canvas.width=right-left;canvas.height=picture.height;
-   canvas.getContext('2d').drawImage(picture,left,0,canvas.width,picture.height,0,0,canvas.width,canvas.height);
-   const result=await window.Tesseract.recognize(canvas,'eng');texts.push(String(result?.data?.text||''));
-  }
-  const parsed=window.RallyRegistrationMatch?.parseNames(texts.join('\n'))?.names||[];
-  if(!parsed.length)throw Error('No names recognized. Paste the names instead.');
-  const original=window.RallyRegistrationMatch.parseNames(bulkText).names;
-  bulkText=[...original,...parsed].join('\n');bulkStart();notice(`Found ${parsed.length} possible name lines. Review matches before checking in.`);
- }catch(e){notice(e.message||String(e),true);}finally{const input=$('#bulk-screenshot');if(input)input.value='';}
+let readingList=false,importEpoch=0;
+function screenshotCanvas(image,layout){
+ const canvas=document.createElement('canvas');
+ const scale=Math.min(2,Math.max(1,1250/image.width),1800/image.width,6000/image.height);
+ const w=canvas.width=Math.max(1,Math.round(image.width*scale)),h=canvas.height=Math.max(1,Math.round(image.height*scale));
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.fillStyle='white';ctx.fillRect(0,0,w,h);ctx.drawImage(image,0,0,w,h);
+ const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
+ let dark=0;
+ for(let i=0;i<d.length;i+=32)if(d[i+1]<120)dark++;
+ const invert=dark>w*h/16;
+ const density=new Uint32Array(w);
+ for(let i=0;i<d.length;i+=4){
+   let v=(d[i]*3+d[i+1]*6+d[i+2])/10;
+   if(invert)v=255-v;
+   if(v<165)density[(i/4)%w]++;
+   d[i]=d[i+1]=d[i+2]=Math.max(0,Math.min(255,(v-160)*1.25+160));
+ }
+ ctx.putImageData(pixels,0,0);
+ // Identify recurring gutters around avatars and menus, independent of screen resolution.
+ if(layout==='auto'||layout==='social'){
+   const gaps=[];
+   for(let x=0;x<w;){
+     if(density[x]>h*.009){x++;continue;}
+     const from=x++;
+     while(x<w&&density[x]<=h*.009)x++;
+     if(x-from>w*.012)gaps.push([from,x]);
+   }
+   const edge=gaps.find(([a,b])=>a>w*.055&&b<w*.31&&
+     (layout==='social'||density.slice(0,a).some(n=>n>h*.20))&&density.slice(b,b+Math.ceil(w*.08)).some(n=>n>h*.055));
+   if(edge){
+     ctx.fillRect(0,0,edge[0]+1,h);
+     const menu=gaps.find(([a,b])=>a>w*.52&&b>w*.81&&b<w*.98);
+     if(menu)ctx.fillRect(menu[1]-1,0,w,h);
+   }
+ }
+ return canvas;
 }
-function bulkStart(){bulkText=$('#bulk-text')?.value||'';const matcher=window.RallyRegistrationMatch;if(!matcher){notice('Name matching library unavailable.',true);return;}const parsed=matcher.parseNames(bulkText);bulkReview=parsed.names.map(name=>({name,result:matcher.match(name,listPlayers())}));bulkSelected.clear();const allocated=new Set(checkedIds());bulkReview.forEach((item,i)=>{const p=item.result.candidates?.[0];if(item.result.status==='matched'&&p&&!allocated.has(String(p.id))){bulkSelected.set(i,p.id);allocated.add(String(p.id));}});render();notice(`${bulkReview.length} registration names reviewed. Confirm uncertain matches before checking in.`);}
-async function bulkSave(){if(!bulkReview)return;const ids=[...bulkSelected.values()].filter(Boolean);if(ids.length!==new Set(ids.map(String)).size){notice('The same player was selected for two registration names. Fix the duplicate before continuing.',true);return;}const already=checkedIds();const newIds=ids.filter(x=>!already.has(String(x)));if(!newIds.length){notice('No new players selected.',true);return;}
+function extractLines(data){
+ if(!data.lines?.length)return data.text||'';
+ const rows=[];
+ for(const line of data.lines){
+   if(!line.words?.length){rows.push(line.text);continue;}
+   // Separate columns only at a large gap between recognized words.
+   let previous=null,row=[];
+   for(const word of line.words){
+     const box=word.bbox;
+     if(previous&&box.x0-previous.x1>Math.max(20,(line.bbox.y1-line.bbox.y0)*1.6)){
+       rows.push(row.join(' '));row=[];
+     }
+     row.push(word.text);previous=box;
+   }
+   rows.push(row.join(' '));
+ }
+ return rows.join('\n');
+}
+async function bulkImportScreenshot(files){
+ if(!files.length||!admin||playing()||display||readingList)return;
+ const epoch=importEpoch,session=state.session.id,layout=$('#ocr-layout').value;
+ const current=()=>admin&&!display&&!playing()&&epoch===importEpoch&&state?.session?.id===session&&view==='checkin';
+ const status=message=>{if(current()&&$('#ocr-status'))$('#ocr-status').textContent=message;};
+ readingList=true;
+ const picker=$('#bulk-screenshot');picker.disabled=true;
+ let worker;
+ try{
+  status('Loading on-device text recognition…');
+  if(!window.Tesseract)await new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    script.onload=resolve;script.onerror=()=>reject(Error('Could not load text recognition. Paste names instead.'));document.head.appendChild(script);
+  });
+  worker=await window.Tesseract.createWorker('eng');
+  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+  const texts=[],failed=[];
+  for(const [index,file] of files.entries()){
+   if(!current())return;
+   status(`Reading screenshot ${index+1} of ${files.length}…`);
+   try{
+    if(!file.type.startsWith('image/')||file.size>12*1024*1024)throw Error('Use images under 12 MB each.');
+    const url=URL.createObjectURL(file);
+    const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Cannot open image.'));img.src=url;}).finally(()=>URL.revokeObjectURL(url));
+    const source=screenshotCanvas(image,layout);
+    const cols=layout==='two'?2:1;
+    for(let col=0;col<cols;col++){
+     const width=Math.floor(source.width/cols);
+     const result=await worker.recognize(source,cols===1?{}:{rectangle:{left:col*width,top:0,width,height:source.height}});
+     texts.push(extractLines(result.data));
+    }
+    source.width=source.height=1;
+   }catch(err){failed.push('Image '+(index+1)+': '+err.message);}
+  }
+  if(!current())return;
+  const matcher=window.RallyRegistrationMatch;
+  const parsed=matcher.parseNames(texts.join('\n')).names;
+  if(!parsed.length)throw Error(failed[0]||'No names found. Try another layout or paste the list.');
+  const original=matcher.parseNames($('#bulk-text').value).names;
+  const merged=matcher.parseNames([...original,...parsed].join('\n')).names;
+  $('#bulk-text').value=merged.join('\n');
+  bulkStart();
+  $('#ocr-layout').value=layout;
+  status(`${merged.length-original.length} new names · ${merged.length} total. Review before checking in. ${failed.join(' ')}`);
+ }catch(e){status(e.message||'Could not read the list. Try pasting names.');}
+ finally{
+   readingList=false;
+   if(current()&&$('#bulk-screenshot')){$('#bulk-screenshot').disabled=false;$('#bulk-screenshot').value='';}
+   if(worker)await worker.terminate();
+ }
+}
+function bulkStart(){bulkText=$('#bulk-text')?.value||'';const matcher=window.RallyRegistrationMatch;if(!matcher){notice('Name matching library unavailable.',true);return;}const parsed=matcher.parseNames(bulkText);bulkReview=parsed.names.map(name=>({name,result:matcher.match(name,listPlayers())}));bulkSelected.clear();const allocated=new Set(checkedIds());bulkReview.forEach((item,i)=>{const p=item.result.candidates?.[0];if(item.result.status==='matched'&&p&&!allocated.has(String(p.id))){bulkSelected.set(i,p.id);allocated.add(String(p.id));}});render();notice(`${bulkReview.length} names reviewed. Confirm uncertain matches before checking in.`);}
+async function bulkSave(){
+ if(!admin||display||playing()||!bulkReview)return;
+ if(readingList){notice('Wait for screenshot recognition to finish before checking in.',true);return;}const ids=[...bulkSelected.values()].filter(Boolean);if(ids.length!==new Set(ids.map(String)).size){notice('The same player was selected for two registration names. Fix the duplicate before continuing.',true);return;}const already=checkedIds();const newIds=ids.filter(x=>!already.has(String(x)));if(!newIds.length){notice('No new players selected.',true);return;}
  await change(async()=>{if(demo){newIds.forEach(id=>demoCheckin(id,true));}else await rpc('vmm_modular_bulk_checkin',{p_session_id:state.session.id,p_player_ids:newIds});bulkReview=null;bulkSelected.clear();bulkText='';},`${newIds.length} players checked in together.`);}
 function confirmResult(mid,winner){
  if(!admin||display||busy||!playing()||document.querySelector('#confirm-result'))return;
@@ -529,7 +615,7 @@ function wire(){
  case 'toggle-all':showAll=!showAll;render();break;
  case 'bulk-match':bulkStart();break;
  case 'bulk-save':await bulkSave();break;
- case 'bulk-clear':bulkReview=null;bulkSelected.clear();bulkText='';render();break;
+ case 'bulk-clear':importEpoch++;bulkReview=null;bulkSelected.clear();bulkText='';render();break;
  case 'generate':generate();break;
  case 'discard':resetEditor();draft=null;render();break;
  case 'publish':await publish();break;
@@ -538,8 +624,8 @@ function wire(){
  case 'winner':confirmResult(btn.dataset.match,btn.dataset.winner);break;
  case 'undo':if(admin){const mid=btn.dataset.match;await change(async()=>{if(demo)demoUndo(mid);else await rpc('vmm_modular_undo',{p_match_id:mid});},'Last score undone.');}break;
  }});
- document.addEventListener('input',e=>{if(e.target.id==='directory-search'){filterDirectory(e.target.value);return;}if(e.target.id==='player-search'){const el=e.target;search=el.value;const from=el.selectionStart;const list=$('#player-list');const scroll=list?.scrollTop||0;render();const next=$('#player-search');next?.focus();next?.setSelectionRange(from,from);const newlist=$('#player-list');if(newlist)newlist.scrollTop=scroll;}else if(e.target.id==='bulk-text'){bulkText=e.target.value;}});
- document.addEventListener('change',async e=>{const el=e.target;if(el.id==='bulk-screenshot'){await bulkImportScreenshot(el.files?.[0]);return;}if(el.dataset.setting){const value=el.type==='checkbox'?el.checked:(['team_size','courts','teams_per_court','target_score'].includes(el.dataset.setting)?Number(el.value):el.value);await setupSetting(el.dataset.setting,value);}else if(el.dataset.checkin){const pid=el.dataset.checkin,checked=el.checked;
+ document.addEventListener('input',e=>{if(e.target.id==='directory-search'){filterDirectory(e.target.value);return;}if(e.target.id==='player-search'){const el=e.target;search=el.value;const from=el.selectionStart;const list=$('#player-list');const scroll=list?.scrollTop||0;render();const next=$('#player-search');next?.focus();next?.setSelectionRange(from,from);const newlist=$('#player-list');if(newlist)newlist.scrollTop=scroll;}else if(e.target.id==='bulk-text'){bulkText=e.target.value;if(bulkReview){bulkReview=null;bulkSelected.clear();$('#workspace .registration-review')?.remove();$('#workspace [data-action=bulk-save]')?.closest('.panel-actions')?.remove();}}});
+ document.addEventListener('change',async e=>{const el=e.target;if(el.id==='bulk-screenshot'){await bulkImportScreenshot(Array.from(el.files||[]));return;}if(el.dataset.setting){const value=el.type==='checkbox'?el.checked:(['team_size','courts','teams_per_court','target_score'].includes(el.dataset.setting)?Number(el.value):el.value);await setupSetting(el.dataset.setting,value);}else if(el.dataset.checkin){const pid=el.dataset.checkin,checked=el.checked;
 
  settingsQueue=settingsQueue.catch(()=>{}).then(()=>change(async()=>{
   if(demo)demoCheckin(pid,checked);else await rpc('vmm_modular_checkin',{p_session_id:state.session.id,p_player_id:pid,p_checked:checked});
