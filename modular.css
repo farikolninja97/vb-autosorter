@@ -221,3 +221,13 @@
  .player-choice>span>small.private-rank{grid-area:auto;margin:5px 0 0;justify-self:start;min-width:0;max-width:100%}
  .player-choice .rank-title{flex-wrap:wrap}
 }
+
+/* Private preview only. */
+.team-average{display:inline-block;background:#f3f8ff;color:#163d69;border:1px solid #aec5df;border-radius:7px;padding:5px 8px;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.court-half-head .team-average{box-shadow:0 2px 4px #381f1225}
+.sideline-team .team-average{margin-top:9px}
+@container(max-width:340px){
+ .court-half-head:has(.team-average){gap:4px;padding-inline:2%}
+ .court-half-head:has(.team-average) strong,.court-half-head:has(.team-average) span{font-size:16px;padding-inline:7px}
+ .court-half-head .team-average{font-size:13px;padding-inline:5px}
+}

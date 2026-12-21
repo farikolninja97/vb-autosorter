@@ -1,4 +1,4 @@
-/* RallyRank V1.58 - standalone, pure modular court planner; no fixed two-court assumptions. */
+/* RallyRank V1.74 - standalone, pure modular court planner; no fixed two-court assumptions. */
 (function(root){
 'use strict';
 const DEFAULTS=Object.freeze({team_size:6,courts:2,teams_per_court:2,target_score:25,scoring_mode:'score',
@@ -125,7 +125,8 @@ function courtBoardState(teams=[],matches=[],raw={},overflow=[],count=null){
    const firstPair=current?[getTeam(current.team_a_id),getTeam(current.team_b_id)]:courtTeams.slice(0,2);
    const active=games.length&&!current?[]:firstPair.filter(Boolean);
    const activeIds=new Set(active.map(x=>String(x.id)));
-   const waiting=courtTeams.filter(t=>!activeIds.has(String(t.id)));
+   const futureIds=new Set(games.filter(m=>!m.winner_team_id).flatMap(m=>[String(m.team_a_id),String(m.team_b_id)]));
+   const waiting=courtTeams.filter(t=>!activeIds.has(String(t.id))&&(!games.length||futureIds.has(String(t.id))));
    const nextPair=next?[getTeam(next.team_a_id),getTeam(next.team_b_id)].filter(Boolean):[];
    return {court,teams:courtTeams,active,waiting,current,next,nextPair,matches:games,played:games.filter(m=>m.winner_team_id).length,idle:courtTeams.length===0};
  });
@@ -133,11 +134,12 @@ function courtBoardState(teams=[],matches=[],raw={},overflow=[],count=null){
  const benchPlayers=sidelineTeams.flatMap(x=>(x.team.players||[]).filter(p=>!p.is_placeholder));
  const overflowPlayers=Array.isArray(overflow)?overflow:[];
  const playingPlayers=courts.flatMap(c=>c.active.flatMap(t=>(t.players||[]).filter(p=>!p.is_placeholder)));
- const total=Number.isFinite(Number(count))&&count!==null?Number(count):playingPlayers.length+benchPlayers.length+overflowPlayers.length;
- const overflowCount=Math.max(overflowPlayers.length,total-playingPlayers.length-benchPlayers.length);
+ const assigned=teams.reduce((n,t)=>n+(t.players||[]).filter(p=>!p.is_placeholder).length,0);
+ const total=Number.isFinite(Number(count))&&count!==null?Number(count):assigned+overflowPlayers.length;
+ const overflowCount=Math.max(overflowPlayers.length,total-assigned);
  return {config,courts,sidelineTeams,benchPlayers,overflowPlayers,overflowCount,
    playingCount:playingPlayers.length,waitingCount:benchPlayers.length+overflowCount,
-   checkedCount:total,usedCourts:courts.filter(c=>!c.idle).length};
+   checkedCount:total,usedCourts:courts.filter(c=>c.active.length>0).length};
 }
 const api={DEFAULTS,settings,shuffle,previewSize,chooseTeams,matchesFor,validateScore,assignRoles,courtBoardState};root.RallyModularCore=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -27,7 +27,7 @@ async function change(action,okMessage='Saved.',keepList=false){if(busy)return;b
  const offset=keepList?$('#player-list')?.scrollTop:undefined;
  render();
  if(offset!==undefined&&$('#player-list'))$('#player-list').scrollTop=offset;
- if(okMessage)notice(okMessage);}catch(e){notice(e.message||String(e),true);}finally{busy=false;}}
+ if(okMessage)notice(okMessage);return true;}catch(e){notice(e.message||String(e),true);}finally{busy=false;}}
 function listPlayers(){return (state?.players||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));}
 function checkedIds(){return new Set((state?.signups||[]).map(String));}
 function checkedProfiles(){const ids=checkedIds();return listPlayers().filter(p=>ids.has(String(p.id)));}
@@ -62,7 +62,7 @@ function boardHtml(teams,matches,overflow=[],preview=false,config=cstate(),atten
  const ids=state?.slot_ids||{};
  const roster=tag&&!preview&&!demo?teams.map(t=>({...t,players:t.players.map((p,i)=>({...p,id:ids[t.id]?.[i]??p.id}))})):teams;
  const waiting=tag&&!preview&&!demo&&playing()&&state.overflow_ids?overflow.map((p,i)=>({...p,id:state.overflow_ids[i]})):overflow;
- return window.RallyCourtBoard.render({teams:roster,matches,config,overflow:waiting,preview,rankTag:tag,slots:preview?slotMap():null,canScore:admin&&!display&&playing()&&!preview,checkedCount:count});
+ return window.RallyCourtBoard.render({teams:roster,matches,config,overflow:waiting,preview,showAverages:admin&&!display&&preview,rankTag:tag,slots:preview?slotMap():null,canScore:admin&&!display&&playing()&&!preview,checkedCount:count});
 }
 function draftBoard(){
  if(!draft)return '';
@@ -95,7 +95,7 @@ function courtsScreen(){
  if(!active())return `<div class="empty-state"><h2>No matchday published yet</h2><p>When teams are published, their court assignments and waiting players will appear here.</p></div>`;
  if(!playing())return `<div class="stack"><div class="empty-state"><h2>Courts are ready when you are.</h2><p>${admin?'Finish check-in, choose settings and publish a team preview to begin.':'The organizer is preparing teams.'}</p><div class="actions">${admin?'<button class="btn btn-primary" data-view="teams">Generate teams</button>':''}</div></div>${boardHtml([],[],[],false,cstate(),admin?state.signups?.length:state.session.checked_in)}</div>`;
  const completed=state.matches.filter(m=>m.winner_team_id).length;
- return `<div class="stack"><div class="panel"><div class="panel-head"><div><h2>Live courts & sideline</h2><p>Round ${state.session.round} · ${completed}/${state.matches.length} results recorded</p></div><span class="label-chip">● LIVE</span></div><div class="actions">${admin?`<button class="btn btn-primary" data-action="next" ${completed!==state.matches.length?'disabled':''}>Next round · Same settings</button><button class="btn btn-secondary" data-action="early">End round early & remake teams</button>`:''}${display?'':`<a class="btn btn-secondary" style="text-decoration:none" href="./index.html?display=1&amp;separate=1" target="_blank" rel="noopener" title="Open public display in a new tab">Open public display</a>`}</div></div>${boardHtml(state.teams||[],state.matches||[],liveOverflow())}${scoreCards(state.teams||[],state.matches||[],admin&&!display)}</div>`;
+ return `<div class="stack"><div class="panel"><div class="panel-head"><div><h2>Live courts & sideline</h2><p>Round ${state.session.round} · ${completed}/${state.matches.length} results recorded</p></div><span class="label-chip">● LIVE</span></div><div class="actions">${admin?`<button class="btn btn-primary" data-action="next" ${completed!==state.matches.length?'disabled':''}>End round · Same settings</button>${completed<state.matches.length?'<button class="btn btn-secondary" data-action="early">End round early & remake teams</button>':''}`:''}${display?'':`<a class="btn btn-secondary" style="text-decoration:none" href="./index.html?display=1&amp;separate=1" target="_blank" rel="noopener" title="Open public display in a new tab">Open public display</a>`}</div></div>${boardHtml(state.teams||[],state.matches||[],liveOverflow())}${scoreCards(state.teams||[],state.matches||[],admin&&!display)}</div>`;
 }
 const tiers=[[1650,'Grandmaster'],[1550,'Master'],[1450,'Diamond'],[1350,'Emerald'],[1250,'Platinum'],[1150,'Gold'],[1050,'Silver'],[-Infinity,'Bronze']];
   const RANK_GLYPHS={
@@ -240,7 +240,7 @@ async function startDemo(){
  finally{busy=false;}
 }
 function setView(next){if(!admin||display)return;if(!['checkin','setup','teams','courts','players','leaderboard'].includes(next))return;
- settingsQueue.catch(()=>{}).then(()=>{view=next;render();if(next==='leaderboard')refreshRanks();});
+ settingsQueue.catch(()=>{}).then(()=>{if(next==='teams'){openTeams();return;}view=next;render();if(next==='leaderboard')refreshRanks();});
 }
 function demoCheckin(pid,enabled){if(state.session.status!=='open')throw Error('Check-in is locked while matches are active.');state.signups=state.signups.filter(x=>String(x)!==String(pid));if(enabled)state.signups.push(pid);storeDemo();}
 function demoResult(mid,winnerId,a=null,b=null){
@@ -265,9 +265,21 @@ function setupSetting(key,value){
    await change(async()=>{if(demo){state.session.config=o;storeDemo();}else await rpc('vmm_modular_settings',{p_session_id:state.session.id,p_config:o});},'Matchday settings saved.');
  });return settingsQueue;
 }
-function generate(){if(!admin||playing())return;try{swaps=[];draft=core.chooseTeams(checkedProfiles(),cstate(),state.history?.map(x=>x.players||[])||[]);view='teams';render();notice(`${draft.summary.teams} new teams generated. Review before publishing.`);}catch(e){notice(e.message,true);}}
+function openTeams(){
+ if(!admin||display)return;
+ view='teams';
+ if(!draft&&active()&&!playing()&&checkedProfiles().length>=cstate().teams_per_court)generate();
+ else render();
+ document.querySelector('#workspace-nav')?.scrollIntoView({block:'start'});
+}
+function generate(){if(!admin||display||!active()||playing())return;try{swaps=[];draft=core.chooseTeams(checkedProfiles(),cstate(),state.history?.map(x=>x.players||[])||[]);view='teams';render();notice(`${draft.summary.teams} new teams generated. Review before publishing.`);}catch(e){render();notice(e.message,true);}}
 async function publish(){if(!draft||!admin)return;if(!confirm(`Publish ${draft.teams.length} teams and start Round ${state.session.round}?`))return;const plan=draft;await change(async()=>{if(demo){const base=plan.teams.map(t=>({...t,id:uid(),players:t.players.map(p=>({...p}))}));const matches=core.matchesFor(base,plan.config).map(m=>({id:uid(),court:m.court,order:m.order,team_a_id:m.a.id,team_b_id:m.b.id,score_a:null,score_b:null,winner_team_id:null}));state.teams=base;state.matches=matches;state.session.status='playing';state.session.checked_in=state.signups.length;storeDemo();}else await rpc('vmm_modular_publish',{p_session_id:state.session.id,p_teams:plan.teams.map(t=>({court:t.court,number:t.number,players:t.players.map(p=>({id:p.is_placeholder?null:p.id,role:p.assigned_position||null}))}))});view='courts';},'Teams published. Scores can be entered directly from Live Courts.');}
-async function changeRound(early=false){if(!playing())return;if(early&&!confirm('End this round early? Already saved scores and MMR will remain. Unplayed games stay unscored.'))return;await change(async()=>{if(demo){state.history.push(...state.teams.filter(t=>state.matches.some(m=>m.winner_team_id&&[m.team_a_id,m.team_b_id].includes(t.id))).map(t=>({players:t.players.filter(p=>!p.is_placeholder).map(p=>p.id)})));state.session.round++;state.session.status='open';state.teams=[];state.matches=[];storeDemo();}else await rpc('vmm_modular_next',{p_session_id:state.session.id,p_early:early});view='checkin';},early?'Round ended early. Results preserved; everybody stays checked in.':'New round ready. Check-ins and settings carried over.');}
+async function changeRound(early=false){
+ if(!admin||display||!playing()||busy)return;
+ if(!early&&state.matches.some(m=>!m.winner_team_id))return;
+ if(early&&!confirm('End this round early? Already saved scores and MMR will remain. Unplayed games stay unscored.'))return;const ended=await change(async()=>{if(demo){state.history.push(...state.teams.filter(t=>state.matches.some(m=>m.winner_team_id&&[m.team_a_id,m.team_b_id].includes(t.id))).map(t=>({players:t.players.filter(p=>!p.is_placeholder).map(p=>p.id)})));state.session.round++;state.session.status='open';state.teams=[];state.matches=[];storeDemo();}else await rpc('vmm_modular_next',{p_session_id:state.session.id,p_early:early});},'');
+ if(ended)openTeams();
+}
 async function bulkImportScreenshot(file){
  if(!file||!admin||playing())return;
  if(!file.type.startsWith('image/')||file.size>12*1024*1024){notice('Choose an image smaller than 12 MB.',true);return;}
