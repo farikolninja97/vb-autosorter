@@ -170,19 +170,67 @@ function rankTags(config=cstate()){
  const index=new Map(standings().map(({p,place,tier})=>[String(p.id),`<small class="private-rank"><b class="rank-title">${rankEmblem(tier)}${tier}</b>#${place} · ${fmt(p.mmr)} MMR</small>`]));
  return p=>p&&!p.is_placeholder?index.get(String(p.id))||'':'';
 }
+function ratingStep(p,direction){
+ const i=tiers.findIndex(([floor])=>Number(p.mmr??1200)>=floor);
+ if(direction==='up')return tiers[i-1];
+ if(direction==='down'&&tiers[i+1])return [tiers[i][0]-1,tiers[i+1][1]];
+}
+function rankButtons(p){
+ const locked=playing()&&checkedIds().has(String(p.id));
+ return ['up','down'].map(direction=>{
+   const next=ratingStep(p,direction);
+   const label=direction==='up'?'↑ Rank up':'↓ Rank down';
+   const tip=locked?'End this round first':next?next[1]+' · '+next[0]+' MMR':'At the '+(direction==='up'?'highest':'lowest')+' MMR tier';
+   return `<button class="btn btn-secondary btn-sm" data-action="rank-${direction}" data-player="${safe(p.id)}" title="${tip}" aria-label="Rank ${direction} ${safe(p.name)}" ${locked||!next?'disabled':''}>${label}</button>`;
+ }).join('');
+}
+async function adjustRating(id,direction){
+ if(!admin||display||busy||view!=='players')return;
+ const query=$('#directory-search').value;
+ const warning=draft?' Your unpublished team preview will be cleared.':'';
+ let apply,message;
+ if(id){
+   const row=standings().find(({p})=>String(p.id)===id);
+   if(!row||playing()&&checkedIds().has(id))return;
+   const {p,tier}=row,next=ratingStep(p,direction);
+   if(!next)return;
+   const [mmr,label]=next;
+   if(!confirm(`Rank ${direction} ${p.name} from ${tiers.find(([floor])=>p.mmr>=floor)[1]} (${p.mmr} MMR) to ${label} (${mmr} MMR)?${tier==='Challenger'?' Challenger is awarded automatically by standings.':''}${warning}`))return;
+   apply=async()=>{
+     if(demo){p.mmr=mmr;storeDemo();}
+     else await rpc('vmm_modular_rank_step',{p_direction:direction,p_player_id:id,p_expected_mmr:p.mmr});
+   };
+   message=p.name+' moved to the '+label+' tier · '+mmr+' MMR.';
+ }else{
+   if(playing())return;
+   const above=state.players.filter(p=>p.mmr>1200);
+   if(!above.length)return;
+   if(!confirm(`Reset all ${above.length} ratings above 1,200 to 1,200 MMR? This includes players outside your search. Lower ratings, wins, losses and match history stay unchanged. This cannot be undone.${warning}`))return;
+   apply=async()=>{
+     if(demo){above.forEach(p=>p.mmr=1200);storeDemo();}
+     else await rpc('vmm_modular_reset_ratings',{p_expected:Object.fromEntries(above.map(p=>[p.id,p.mmr]))});
+   };
+   message=above.length+' ratings reset to 1,200 MMR.';
+ }
+ if(await change(apply,message)&&view==='players'&&$('#directory-search')){
+   $('#directory-search').value=query;filterDirectory(query);
+ }
+}
 function directory(leaders=false){
  if(!admin||display)return '';
  const ranks=standings();
  const rows=leaders?ranks:ranks.sort((a,b)=>a.p.name.localeCompare(b.p.name));
  return `<section class="panel roster-directory"><div class="panel-head"><div><h2>${leaders?'Leaderboard':'Player profiles'}</h2><p>Organizer only · ${rows.length} players</p></div>
  <div class="actions">${leaders?'<button class="btn btn-secondary btn-sm" data-action="refresh-ranks">Refresh</button>':''}
- ${active()&&!playing()?'<button class="btn btn-primary btn-sm" data-action="profile-new">+ Add player</button>':''}</div></div>
+ ${!leaders?`<button class="btn btn-secondary btn-sm" data-action="reset-ratings" ${playing()||!rows.some(({p})=>p.mmr>1200)?'disabled':''}>Reset ratings above 1,200</button>`:''}
+ ${!leaders&&active()&&!playing()?'<button class="btn btn-primary btn-sm" data-action="profile-new">+ Add player</button>':''}</div></div>
  ${leaders?`<p class="small-note">Overall rank by MMR, then wins and name. Challenger goes to the top 10 eligible players with 18+ games.</p>`:!active()||playing()?'<p class="small-note">New profiles can be added during open check-in.</p>':''}
- <div class="search-tools"><input class="field" id="directory-search" type="search" placeholder="Search names, positions or tiers" aria-label="Search profiles" autocomplete="off"></div>
+ ${!leaders&&playing()?'<p class="small-note">End this round to reset ratings or adjust active players.</p>':''}
+ <div class="search-tools"><input class="field" id="directory-search"  type="search" placeholder="Search names, positions or tiers" aria-label="Search profiles" autocomplete="off"></div>
  <div class="rank-list">${rows.map(({p,place,tier})=>`<div class="rank-row" data-filter="${safe([p.name,p.position,p.secondary_position,tier].join(' ').toLowerCase())}">
  <strong class="place">#${place}</strong><div class="rank-identity"><strong>${safe(p.name)}</strong><small>${safe(p.position||'Unspecified')}${leaders?'':' · '+safe(p.secondary_position||'Unspecified')+' · '+safe(p.gender||'Unspecified')}</small></div>
  <div class="rating">${rankEmblem(tier)}<b>${tier}</b><small>${fmt(p.mmr)} MMR</small></div><span class="record">${Number(p.wins||0)}W · ${Number(p.losses||0)}L</span>
- <button class="btn btn-secondary btn-sm" data-action="profile-edit" data-player="${safe(p.id)}" aria-label="Edit ${safe(p.name)}">Edit</button></div>`).join('')}</div>
+ ${leaders?'':`<div class="rating-actions">${rankButtons(p)}<button class="btn btn-secondary btn-sm" data-action="profile-edit" data-player="${safe(p.id)}" aria-label="Edit ${safe(p.name)}">Edit</button></div>`}</div>`).join('')}</div>
  <p id="no-profiles" ${rows.length?'hidden':''}>No matching players.</p></section>`;
 }
 async function refreshRanks(){
@@ -711,6 +759,8 @@ function wire(){
   state={session:null,teams:[],matches:[]};view='courts';render();await reload();render();
  }catch(e){notice(e.message,true);}finally{busy=false;}
  }break;
+ case 'rank-up':case 'rank-down':await adjustRating(btn.dataset.player,action.slice(5));break;
+ case 'reset-ratings':await adjustRating(null);break;
  case 'profile-new':profileDialog();break;
  case 'profile-edit':profileDialog(btn.dataset.player);break;
  case 'refresh-ranks':await refreshRanks();break;

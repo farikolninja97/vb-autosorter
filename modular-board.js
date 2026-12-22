@@ -1,4 +1,4 @@
-/* RallyRank V1.74 - responsive court map / sideline display, shared by preview and public view. */
+/* RallyRank V1.78 - responsive court map / sideline display, shared by preview and public view. */
 (function(root){
 'use strict';
 const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,12 +15,15 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
  const movable=p=>preview&&slots?.has(p);
  const attrs=p=>movable(p)?` data-slot="${safe(slots.get(p))}" tabindex="0" role="button" aria-pressed="false"`:'';
  const grip=p=>movable(p)?'<b class="swap-grip" aria-hidden="true">⠿</b>':'';
+ const showRoles=config.team_size===6&&config.assign_positions&&(preview||config.show_positions);
+ const roleLabel=r=>r==='Opposite'?'Right Side':r;
+ const sidelineRole=p=>showRoles&&p.assigned_position?`<b class="sideline-role">${safe(roleLabel(p.assigned_position))}</b>`:'';
  const perCourt=board.courts.map(c=>{
    const teamTitle=t=>t?`Team ${(t.court-1)*config.teams_per_court+t.number}`:'Awaiting team';
    const roleCode=role=>({'Outside Hitter':'OH','Middle Blocker':'MB','Opposite':'OPP','Setter':'S','Libero':'L','Unspecified':'—'})[role]||role||'—';
    const preference=(label,role)=>`<span title="${safe(label)}: ${safe(role||'—')}" aria-label="${safe(label)}: ${safe(role||'—')}">${safe(roleCode(role))}</span>`;
    // Rotate the bottom side 180 degrees without altering stored slots.
-   const showRoles=config.team_size===6&&config.assign_positions&&(preview||config.show_positions);
+   
    const courtOrder=(team,half)=>{
      const roster=team?.players||[];
      if(!showRoles||!roster.some(p=>p.assigned_position))return roster;
@@ -43,7 +46,7 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
        ? `<small class="preference-text">Pref. ${preference('Primary',pri)} › ${preference('Secondary',sec)}</small>`:'';
      return `<li class="court-person ${isSub?'court-sub':''}"${attrs(p)}>${grip(p)}
        <span class="court-person-line">${fit?`<span class="player-dot ${fit}" aria-hidden="true"></span>`:''}<span>${safe(isSub?'Sub needed':p.name)}</span></span>
-       ${assigned?`<small class="assigned-role">${safe(assigned==='Opposite'?'Right Side':assigned)}</small>`:''}${details}${rankTag?.(p)||''}
+       ${assigned?`<small class="assigned-role">${safe(roleLabel(assigned))}</small>`:''}${details}${rankTag?.(p)||''}
      </li>`;
    }).join('');
    const winButton=team=>canScore&&!preview&&team&&c.current&&c.active.length===2
@@ -65,7 +68,7 @@ function render({teams=[],matches=[],config={},overflow=[],checkedCount=null,pre
    const count=team.players.filter(p=>!p.is_placeholder).length;
    const when=game?(game===c.next?'Up next · ':'')+'Game '+game.order:c.matches.length?'Done for this round':'Waiting for schedule';
    const heading=game?`<a class="sideline-route" href="#court-${court}" aria-label="${title}, view Court ${court}"><span>${title}</span><span aria-hidden="true">→</span><span class="route-destination">${'Court '+court}</span></a>`:`<strong>${title} · Court ${court}</strong>`;
-   return `<div class="sideline-team" data-destination="${court}">${heading}${average(team)}<small>${safe(when)} · ${count}/${config.team_size} players</small><div class="sideline-names">${team.players.map(p=>`<span class="${p.is_placeholder?'sideline-open':''}"${attrs(p)}>${grip(p)}${safe(p.is_placeholder?'✳ Sub needed':p.name)}${rankTag?.(p)||''}</span>`).join('')}</div></div>`;
+   return `<div class="sideline-team" data-destination="${court}">${heading}${average(team)}<small>${safe(when)} · ${count}/${config.team_size} players</small><div class="sideline-names">${team.players.map(p=>`<span class="${p.is_placeholder?'sideline-open':''}"${attrs(p)}>${grip(p)}${safe(p.is_placeholder?'✳ Sub needed':p.name)}${sidelineRole(p)}${rankTag?.(p)||''}</span>`).join('')}</div></div>`;
  }).join('');
  const planning=!teams.length&&!matches.length;
  const overflowNames=board.overflowPlayers.slice(0,50).map(p=>`<span${attrs(p)}>${grip(p)}${safe(p.name||p)}${rankTag?.(p)||''}</span>`).join('');

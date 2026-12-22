@@ -288,3 +288,12 @@
 @container(max-width:415px){
  .registration-review .bulk-person select,.registration-review .bulk-person button{grid-column:2/-1}
 }
+
+/* V1.78 */
+.sideline-names>span:has(.sideline-role){display:flex;align-items:center;gap:5px;flex-wrap:wrap;width:100%;font-weight:700}
+.sideline-role{margin-left:auto;font-size:14px;color:var(--primary);font-weight:700}
+.sideline-names>.sideline-open .sideline-role{color:inherit}
+.rating-actions{display:flex;gap:6px;justify-content:flex-end}
+@media(max-width:760px){.rating-actions{grid-area:3/2}}
+@media(max-width:370px){.rating-actions{grid-area:4/1/5/3}.rating-actions button{flex:1}}
+@media(max-width:1050px){.rank-row:has(.rating-actions) .rating-actions{grid-column:1/-1;grid-row:auto;flex-wrap:wrap}.rating-actions button{flex:auto;padding-inline:6px}}
