@@ -297,3 +297,24 @@
 @media(max-width:760px){.rating-actions{grid-area:3/2}}
 @media(max-width:370px){.rating-actions{grid-area:4/1/5/3}.rating-actions button{flex:1}}
 @media(max-width:1050px){.rank-row:has(.rating-actions) .rating-actions{grid-column:1/-1;grid-row:auto;flex-wrap:wrap}.rating-actions button{flex:auto;padding-inline:6px}}
+
+/* V1.80 — Keep each sideline rating below its player's name and assignment. */
+@media(min-width:971px){
+ .board-areas{grid-template-columns:minmax(0,1fr) clamp(264px,calc(100vw - 744px),304px)}
+ .board-areas:has(.visual-court-card:only-child){grid-template-columns:minmax(0,432px) 330px;justify-content:center;gap:22px}
+}
+.sideline-names>span:has(.private-rank,.sideline-role){
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+ width:100%;gap:5px 8px;padding:8px;font-weight:750;line-height:1.3
+}
+.sideline-names>span:has(.private-rank,.sideline-role):has(.swap-grip){grid-template-columns:auto minmax(0,1fr) auto}
+.sideline-names .sideline-role{grid-column:-2;text-align:right}
+.sideline-names .private-rank{
+ grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+ flex-wrap:wrap;gap:3px 6px;margin:0;padding:3px 7px;font-size:13px;
+ font-weight:700;color:#183f70;font-variant-numeric:tabular-nums
+}
+.sideline-names .rank-title{font-size:13px;gap:4px}
+@media(min-width:971px) and (max-width:1055px){
+ .visual-courts{grid-template-columns:repeat(auto-fit,minmax(min(100%,318px),1fr))}
+}
