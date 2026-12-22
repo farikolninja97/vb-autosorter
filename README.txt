@@ -1,7 +1,7 @@
-RallyRank V1.80 — Sideline layout
+RallyRank V1.81 — Wider live courts on desktop
 
-Apply over V1.79. Upload the contents of github-pages to your existing site folder. Keep config.js and all other existing files. Refresh and check for V1.80 in the footer.
+Install over V1.80. Upload the contents of github-pages to your existing site folder. Keep config.js and other files. Refresh and check for V1.81 in the footer.
 
-The desktop single-court view groups the court and sideline together. Assigned positions align beside names. Admin rank and MMR badges use a separate row. Public display visibility rules are unchanged.
+At 1180 pixels and wider, a single live court sits between the results and the sideline. Multiple courts use a wider board with results below. Narrow screens retain their existing layout.
 
 No Supabase changes required.
