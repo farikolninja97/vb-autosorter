@@ -135,11 +135,73 @@ function scoreCards(teams,matches,editable){
   }).join('')}</div></details>`;
  }).join('')}</div>`;
 }
+let fitFrame;
+const desktopBoard=matchMedia('(min-width:971px)');
+function fitBoard(){
+ const live=$('#workspace .live-board');
+ if(!live)return;
+ const desktop=desktopBoard.matches;
+ const area=live.querySelector('.board-areas');
+ const courts=area.querySelector('.visual-courts');
+ const cards=Array.from(courts.children);
+ const count=cards.length;
+ if(!count)return;
+ const target=desktop?area:courts;
+ area.style.removeProperty('zoom');
+ courts.style.removeProperty('zoom');
+ live.classList.toggle('solo',desktop&&count===1);
+ live.classList.toggle('many',desktop&&count>=3);
+ live.classList.toggle('phone',!desktop);
+ const columns=desktop?count:Math.min(count,Math.max(2,Math.round(Math.sqrt(count*innerWidth*1.65/innerHeight))));
+ const rows=Math.ceil(count/columns);
+ live.style.setProperty('--count',columns);
+ live.style.setProperty('--rows',rows);
+ const more=area.querySelector('.more-sideline');
+ if(more&&desktop)more.open=true;
+ for(const team of area.querySelectorAll('.sideline-team')){
+   const index=cards.findIndex(card=>card.dataset.court===team.dataset.destination);
+   team.style.gridColumn=desktop&&count>=3&&index>=0?String(index+1):'';
+ }
+ const space=Math.max(100,innerHeight-target.getBoundingClientRect().top-scrollY-10);
+ live.style.setProperty('--available',space+'px');
+ live.classList.toggle('roomy',space>=870&&count<=2);
+ live.classList.toggle('compact',count>=3||space<670||(!desktop&&count>1));
+ live.classList.toggle('dense',count>=4||space<490||(!desktop&&columns>1));
+ // Measure real line wrapping, including long names and extra teams.
+ for(let i=0;i<5;i++){
+   const rect=target.getBoundingClientRect();
+   const ratio=Math.min(space/rect.height,target.clientWidth/Math.max(target.clientWidth,target.scrollWidth));
+   if(ratio>=.999)break;
+   if(!live.classList.contains('compact')&&ratio<.92){live.classList.add('compact');continue;}
+   target.style.zoom=String((Number(target.style.zoom)||1)*ratio*.993);
+ }
+}
+function queueFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitBoard);}
+function mountBoard(){
+ $('#live-title')?.remove();
+ const live=$('.live-board');
+ if(!live)return;
+ const bar=document.createElement('div');
+ bar.id='live-title';
+ bar.textContent=state.session.title+' · Round '+state.session.round;
+ $('.app-topbar').insertBefore(bar,$('.app-top-actions'));
+ for(const player of live.querySelectorAll('.court-person,.sideline-names>span')){
+   const details=Array.from(player.querySelectorAll('.preference-text,.private-rank'),el=>el.textContent.trim()).join(' · ');
+   if(details)player.title=details;
+ }
+ fitBoard();
+}
+window.addEventListener('resize',queueFit);
+document.fonts?.addEventListener('loadingdone',queueFit);
+new ResizeObserver(queueFit).observe($('.app-topbar'));
+new ResizeObserver(queueFit).observe($('#notice'));
+new ResizeObserver(queueFit).observe($('#demo-ribbon'));
+
 function courtsScreen(){
  if(!active())return `<div class="empty-state"><h2>No matchday published yet</h2><p>When teams are published, their court assignments and waiting players will appear here.</p></div>`;
  if(!playing())return `<div class="stack"><div class="empty-state"><h2>Courts are ready when you are.</h2><p>${admin?'Finish check-in, choose settings and publish a team preview to begin.':'The organizer is preparing teams.'}</p><div class="actions">${admin?'<button class="btn btn-primary" data-view="teams">Generate teams</button>':''}</div></div>${boardHtml([],[],[],false,cstate(),admin?state.signups?.length:state.session.checked_in)}</div>`;
  const completed=state.matches.filter(m=>m.winner_team_id).length;
- return `<div class="stack"><div class="panel"><div class="panel-head"><div><h2>Live courts & sideline</h2><p>Round ${state.session.round} · ${completed}/${state.matches.length} results recorded</p></div><span class="label-chip">● LIVE</span></div><div class="actions">${admin?`<button class="btn btn-primary" data-action="next" ${completed!==state.matches.length?'disabled':''}>End round · Same settings</button>${completed<state.matches.length?'<button class="btn btn-secondary" data-action="early">End round early & remake teams</button>':''}`:''}${display?'':`<a class="btn btn-secondary" style="text-decoration:none" href="./index.html?display=1&amp;separate=1" target="_blank" rel="noopener" title="Open public display in a new tab">Open public display</a>`}</div></div>${boardHtml(state.teams||[],state.matches||[],liveOverflow())}${scoreCards(state.teams||[],state.matches||[],admin&&!display)}</div>`;
+ return `<div class="live-fit live-board"><div class="panel"><div class="panel-head"><div><h2>Live courts & sideline</h2><p>Round ${state.session.round} · ${completed}/${state.matches.length} results recorded</p></div><span class="label-chip">● LIVE</span></div><div class="actions">${admin?`<button class="btn btn-primary" data-action="next" ${completed!==state.matches.length?'disabled':''}>End round · Same settings</button>${completed<state.matches.length?'<button class="btn btn-secondary" data-action="early">End round early & remake teams</button>':''}`:''}${display?'':`<a class="btn btn-secondary" style="text-decoration:none" href="./index.html?display=1&amp;separate=1" target="_blank" rel="noopener" title="Open public display in a new tab">Open public display</a>`}</div></div>${boardHtml(state.teams||[],state.matches||[],liveOverflow())}${scoreCards(state.teams||[],state.matches||[],admin&&!display)}</div>`;
 }
 const tiers=[[1650,'Grandmaster'],[1550,'Master'],[1450,'Diamond'],[1350,'Emerald'],[1250,'Platinum'],[1150,'Gold'],[1050,'Silver'],[-Infinity,'Bronze']];
   const RANK_GLYPHS={
@@ -366,7 +428,7 @@ function render(){if(!state)return;
  const old=motionSnapshot();
  if(view!=='teams'||!admin||display||playing()||!active())resetEditor();
  else{selection=null;endDrag();}
- makeHeader();const target=display||!admin?'courts':view;const html=target==='leaderboard'?directory(true):target==='players'?directory():admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():courtsScreen();$('#workspace').innerHTML=html;motionAfterRender(old,target);}
+ makeHeader();const target=display||!admin?'courts':view;const html=target==='leaderboard'?directory(true):target==='players'?directory():admin&&!active()?createScreen():target==='checkin'?checkinScreen():target==='setup'?setupScreen():target==='teams'?teamsScreen():courtsScreen();const entering=!$('.live-board');$('#workspace').innerHTML=html;mountBoard();if(entering&&$('.live-fit'))window.scrollTo(0,0);motionAfterRender(old,target);}
 function resetWorkspace(){
  importEpoch++;
  resetEditor();
@@ -588,6 +650,7 @@ function confirmResult(mid,winner){
      }else if(demo)demoResult(m.id,chosen.id,null,null);
      else await rpc('vmm_modular_winner',{p_match_id:m.id,p_winner_team_id:chosen.id});
    },names(chosen)+' won. Courts and sideline updated.');
+   if($('.live-fit'))window.scrollTo(0,0);
  };
  dialog.showModal();
 }

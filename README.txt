@@ -1,7 +1,7 @@
-RallyRank V1.81 — Wider live courts on desktop
+RallyRank V1.82 — Automatic live court sizing
 
-Install over V1.80. Upload the contents of github-pages to your existing site folder. Keep config.js and other files. Refresh and check for V1.81 in the footer.
+Apply over V1.81. Upload the contents of github-pages to your existing site folder. Keep config.js and other files. Refresh and verify V1.82 in the footer. No Supabase changes required.
 
-At 1180 pixels and wider, a single live court sits between the results and the sideline. Multiple courts use a wider board with results below. Narrow screens retain their existing layout.
+Live courts automatically fit the available screen when opening the view, rotating or resizing the device, or updating results. Desktop widths of 971 CSS pixels and above include the sideline in the fitted area. On narrower screens the sideline follows the courts. Scroll down for more controls and results.
 
-No Supabase changes required.
+Names and assigned positions take priority. Rank badges and preference details may be hidden when space is tight. Fitting many courts onto a small phone reduces text size.

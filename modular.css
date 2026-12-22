@@ -319,46 +319,155 @@
  .visual-courts{grid-template-columns:repeat(auto-fit,minmax(min(100%,318px),1fr))}
 }
 
-/* V1.81 — Desktop matchday workspace */
-@media(min-width:1180px){
- .app-shell:has(#workspace .games-by-court){--desk-width:1580px;--desk-gutter:2.5vw}
- .app-shell:has(#workspace .games-by-court) .page-main{width:min(var(--desk-width),95%);max-width:none;padding-top:15px}
- .app-shell:has(#workspace .games-by-court) .app-topbar{padding-inline:var(--desk-gutter)}
- #workspace:has(.games-by-court) .visual-court-card{max-width:520px}
- .page-main:has(.games-by-court) .session-header{margin-bottom:12px}
- .page-main:has(.games-by-court) .workspace-nav{margin-bottom:16px}
- #workspace .stack:has(>.games-by-court):has(.visual-court-card:only-child){
-   display:grid;grid-template-columns:minmax(365px,1fr) minmax(0,1.12fr) minmax(310px,.9fr);
-   grid-template-rows:auto auto auto 1fr;align-items:start;gap:15px 20px;
-   &>.panel{grid-area:1/1}
-   &>.panel .actions>*{width:100%;justify-content:center;text-align:center}
-   &>.court-map,& .board-areas{display:contents}
-   & .board-metrics{grid-area:2/1;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-   & .board-metrics>span{text-align:center;padding:9px 3px;font-size:14px}
-   & .board-metrics strong{display:block;margin:0}
-   & .visual-courts{grid-area:1/2/5/3}
-   & .visual-court-card{max-width:none}
-   & .sideline-panel{grid-area:1/3/5/4}
-   & .games-by-court{grid-area:3/1;margin:0;min-width:0}
-   & .game-head{flex-wrap:wrap;gap:5px}
-   & .game-row{padding-inline:10px 2px}
-   & .court-games-heading{margin-top:0}
-   & .score-form{grid-template-columns:1fr 1fr auto;gap:8px}
-   & .score-form>span:first-child{grid-column:1/-1;text-align:left;padding:0}
-   & .score-form>span:not(:first-child){display:none}
-   & .score-form input{min-width:0;width:100%}
-   & .score-form .btn{min-height:44px}
-   & .sideline-names>span{padding:11px;font-size:17px}
-   & .sideline-role{font-size:15px}
-   & .sideline-names .private-rank,& .sideline-names .rank-title{font-size:15px}
-   & .sideline-names .private-rank{padding:6px 9px}
-   & .court-playing-field{min-height:175cqw}
-   & .court-person-line{font-size:clamp(18px,4cqw,22px)}
-   & .court-person small.assigned-role{font-size:clamp(15px,3.4cqw,18px)}
-   & .court-person .private-rank{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-evenly;gap:3px}
+/* V1.82 — desktop roster view */
+#live-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw;font-weight:700}
+.app-shell:has(#workspace .live-fit){
+ &>.page-main{zoom:1;width:calc(100% - 28px);padding:7px 0}
+ & .app-topbar{padding:5px 14px;gap:8px}
+ & .session-header{display:none}
+ & .workspace-nav{padding:0 0 5px;margin:0 0 6px}
+ & .nav-item{padding:5px 11px}
+ & .notice,& .demo-ribbon{margin:0 auto;padding:3px 12px;font-size:13px;width:100%;text-align:center}
+ & .demo-ribbon button{min-height:25px;padding:2px 8px}
+}
+.live-fit{
+ display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start;
+ &>.court-map{display:contents}
+ & .board-areas{grid-area:1/1;display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr)) minmax(0,.94fr);gap:12px;align-items:start;min-width:0}
+ & .visual-courts{display:contents}
+ & .visual-court-card{align-self:start}
+ & .visual-court-header{padding:5px 10px;font-size:16px}
+ & .court-playing-field{min-height:0;padding:9px;grid-template-rows:1fr 16px 1fr}
+ & .court-playing-field::before{inset:5px;border-width:3px}
+ & .court-net::before,& .court-net::after{height:26px}
+ & .court-half-head{padding:4px 2%;gap:4px;flex-wrap:nowrap}
+ & .court-half-head strong,& .court-half-head span,& .court-win{min-height:29px;padding:3px 8px;font-size:15px}
+ & .court-people{padding:3px 2% 7px;gap:7px;grid-auto-rows:1fr;align-content:stretch}
+ & .court-half-right .court-people{padding-block:7px 3px}
+ & .court-person{padding:4px 3px;line-height:1.12}
+ & .court-person-line{font-size:clamp(15px,min(4.7cqw,2.35vh),26px);align-items:center}
+ & .court-person small.assigned-role{margin:2px 0 0;font-size:clamp(13px,min(3.8cqw,1.85vh),20px);line-height:1.1}
+ & .court-person .private-rank{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;margin:3px 0 0;padding:2px;line-height:1.05}
+ & .rank-title .rank-emblem{width:17px;height:17px}
+ & .court-bench,& .rotation-followup,& .preference-text,& .sideline-eyebrow{display:none}
+ & .sideline-panel{padding:10px;order:0}
+ & .sideline-header{margin-bottom:6px}
+ & .sideline-total{width:29px;height:29px;flex-basis:29px}
+ & .sideline-team,& .sideline-overflow{padding:5px 0}
+ & .sideline-route{padding:3px 6px;font-size:15px}
+ & .route-destination{padding:3px 6px}
+ & .sideline-team small{margin:3px 0}
+ & .sideline-names{gap:4px}
+ & .sideline-names>span{padding:5px 7px;font-size:clamp(15px,1.95vh,22px);line-height:1.16;gap:3px}
+ & .sideline-names .private-rank{margin:0;padding:2px 5px}
+ & .board-metrics,& .games-by-court{margin:0}
+ & .board-metrics{grid-row:2}
+ &>.panel{grid-row:3}
+ & .games-by-court{grid-row:4}
+}
+#workspace .live-fit .visual-court-card{width:100%;max-width:none}
+.live-fit:not(.many,.phone) .court-playing-field{min-height:calc(var(--available) - 49px)}
+.live-fit:not(.many,.phone) .board-areas{max-width:calc(var(--available) * (var(--count) + .8) * .8);width:100%;justify-self:center}
+.live-fit.solo{
+ grid-template-columns:minmax(290px,1fr) minmax(0,2.3fr);grid-template-rows:auto auto auto 1fr;
+ & .board-areas{grid-area:1/2/5/3;grid-template-columns:1.16fr 1fr}
+ &>.panel{grid-area:1/1;padding:12px}
+ & .panel-head{margin-bottom:7px}
+ & .actions>*{width:100%;padding:6px 8px;min-height:36px;justify-content:center;text-align:center}
+ & .board-metrics{grid-area:2/1;gap:4px;display:grid;grid-template-columns:repeat(3,1fr)}
+ & .board-metrics>span{text-align:center;font-size:13px;padding:5px 2px}
+ & .board-metrics strong{display:block;font-size:18px}
+ & .games-by-court{grid-area:3/1;min-width:0}
+ & .games-by-court .panel{padding:10px}
+ & .game-head{flex-wrap:wrap;gap:4px}
+ & .game-row{padding:9px}
+ & .score-form{grid-template-columns:1fr 1fr auto}
+ & .score-form>span{display:none}
+ & .score-form input{min-width:0;width:100%}
+}
+.live-fit:not(.solo,.phone){
+ & .sideline-names>span{padding:4px 6px;font-size:clamp(14px,1.8vh,20px)}
+ & .sideline-names .private-rank{display:none}
+}
+.live-fit.many{
+ & .board-areas{grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:8px}
+ & .sideline-panel{display:contents}
+ & .sideline-header,& .sideline-none{display:none}
+ & .sideline-team{background:var(--paper);padding:5px;min-width:0;border:1px dashed #b8943b;border-radius:10px}
+ & .sideline-team>small{display:none}
+ & .sideline-route{margin-bottom:4px}
+ & .sideline-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ & .sideline-names>span{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;line-height:1.08;font-weight:700}
+ & .sideline-role{margin:0;text-align:center;font-size:12px}
+ & .sideline-overflow{grid-column:1/-1}
+ & .sideline-overflow .sideline-names{display:flex}
+ & .court-playing-field{min-height:calc(var(--available) - 272px)}
+}
+.live-fit.compact{
+ & .private-rank{display:none}
+ & .court-people{gap:5px}
+ & .court-person{padding:3px 1px}
+ & .sideline-names>span{padding:4px}
+}
+.live-fit.dense{
+ & .court-people{gap:4px;padding-inline:1%}
+ & .court-person-line{font-size:clamp(14px,5cqw,20px);gap:2px}
+ & .court-half-head strong,& .court-half-head span,& .court-win,& .sideline-route{font-size:13px;padding:2px 4px;min-height:25px}
+ & .court-person small.assigned-role{font-size:12px}
+ & .court-person-line .player-dot{display:none}
+ & .sideline-names>span{padding:3px;font-size:14px}
+ & .visual-court-header{padding:3px 5px;font-size:14px}
+}
+
+/* On phones only the courts must fit. The sideline keeps normal-size rows. */
+.live-fit.phone{
+ & .board-areas{display:flex;flex-direction:column;gap:12px;align-items:stretch;min-width:0}
+ & .visual-courts{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:6px;align-items:stretch;grid-auto-rows:1fr}
+ & .visual-court-card{align-self:stretch;display:flex;flex-direction:column}
+ & .visual-court-header{padding:4px 7px;font-size:15px;gap:2px}
+ & .court-state{font-size:10px}
+ & .court-playing-field{min-height:calc((var(--available) + 6px) / var(--rows) - 44px);flex:1}
+ & .sideline-panel{padding:12px}
+ & .sideline-names>span{padding:8px;font-size:16px}
+ & .sideline-names .private-rank{display:flex;margin-top:3px;padding:4px}
+ & .sideline-team{padding:8px 0}
+ & .sideline-header{margin-bottom:8px}
+}
+.live-fit.phone.dense{
+ & .court-playing-field{padding:6px;grid-template-rows:1fr 10px 1fr}
+ & .court-playing-field::before{inset:3px;border-width:2px}
+ & .court-half-head{gap:3px;padding:3px 1%}
+ & .court-people{gap:3px;padding:2px 1%}
+ & .court-person-line{font-size:clamp(13px,6.9cqw,19px)}
+ & .court-half-head strong,& .court-half-head span,& .court-win{font-size:12px;padding-inline:3px;white-space:nowrap}
+ & .court-state{display:none}
+ & .court-person small.assigned-role{font-size:clamp(11px,5.6cqw,14px)}
+}
+@media(max-width:970px){
+ .app-shell:has(#workspace .live-fit){
+  &>.page-main{width:calc(100% - 12px);padding-top:4px}
+  & .app-topbar{flex-wrap:nowrap;padding:3px 7px;gap:4px}
+  & .app-top-actions{width:auto;flex-wrap:nowrap;gap:2px}
+  & .app-top-actions .top-link,& .app-topbar .btn{font-size:13px;padding:5px;white-space:nowrap;min-height:33px}
+  & .brand-ball{width:29px;height:29px}
+  & .notice,& .demo-ribbon{font-size:12px;padding:3px;line-height:1.25}
+  & .demo-ribbon span{display:none}
+  & .workspace-nav{padding-bottom:3px;margin-bottom:4px;gap:1px}
+  & .nav-item{font-size:13px;padding:7px}
  }
 }
-@media(min-width:1700px){.app-shell:has(#workspace .games-by-court)>.page-main{zoom:1.15}}
-@media(min-width:2000px){.app-shell:has(#workspace .games-by-court)>.page-main{zoom:1.35}}
-@media(min-width:2350px){.app-shell:has(#workspace .games-by-court)>.page-main{zoom:1.55}}
-@media(min-width:2700px){.app-shell:has(#workspace .games-by-court)>.page-main{zoom:1.75}}
+@media(max-width:700px){
+ .app-shell:has(#workspace .live-fit) .identity span{display:none}
+ body:not(.display-mode) #live-title{display:none}
+}
+.live-fit{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.live-fit.roomy:not(.compact) .sideline-names .private-rank{display:flex}
+.live-fit.roomy:not(.compact) .court-person .preference-text{display:block;font-size:13px}
+.live-fit .sideline-names .private-rank{white-space:normal}
+@media(max-height:490px) and (max-width:970px){
+ .live-fit.phone .visual-court-header{padding-block:1px}
+ .live-fit.phone .court-person{padding-block:1px}
+ .live-fit.phone .court-person-line{font-size:15px}
+ .live-fit.phone .court-person small.assigned-role{font-size:12px;margin:0}
+ .live-fit.phone .court-half-head{padding-block:1px}
+}
