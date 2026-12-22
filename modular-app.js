@@ -42,8 +42,52 @@ function makeHeader(){const s=state?.session;$('#session-header').innerHTML=s?`<
 }
 function summaryBox(){const f=cstate(),sz=core.previewSize((state?.signups||[]).length,f);return `<div class="metric-row"><div class="metric"><strong>${fmt((state?.signups||[]).length)}</strong><small>Checked in</small></div><div class="metric"><strong>${sz.activeCourts}/${f.courts}</strong><small>Courts in use</small></div><div class="metric"><strong>${fmt(sz.capacity)}</strong><small>Playing spots</small></div></div><p class="small-note" style="margin-top:10px">${sz.subs?`${sz.subs} substitute openings · `:''}${sz.overflow?`${sz.overflow} overflow players · `:''}${f.team_size}v${f.team_size} · ${f.teams_per_court} teams per court</p>`;}
 function createScreen(){return `<div class="session-start"><section class="panel"><div class="panel-head"><div><h2>Start today's session</h2><p>One session per day. Players and ratings are carried over; check-ins start fresh.</p></div><span class="panel-step">1</span></div><form id="session-create" class="stack"><label class="field-label">Session name<input class="field" name="title" value="Open Volleyball" required minlength="3" maxlength="70"></label><div class="inline-alert">Start with 6v6, two courts. Change every rule in Settings before generating teams.</div><button class="btn btn-primary" type="submit">Start check-in</button></form></section></div>`;}
+function reviewRows(checks){
+ const groups={matched:[],review:[],unmatched:[],added:[]};
+ const profiles=listPlayers();
+ bulkReview.forEach((item,i)=>{
+   const added=item.createdId&&checks.has(String(item.createdId));
+   groups[added?'added':item.result.status].push(i);
+ });
+ const groupLabels={unmatched:'Names not found',review:'Possible matches',matched:'Confident matches',added:'Created & checked in'};
+ const row=i=>{
+   const item=bulkReview[i];
+   const {status,candidates,suggestedId}=item.result;
+   const selected=bulkSelected.get(i)??item.pick??suggestedId;
+   const options=status==='unmatched'?profiles:candidates;
+   const checked=bulkSelected.has(i);
+   const create=status!=='matched'&&!playing()&&admin&&!display;
+   if(item.createdId&&checks.has(String(item.createdId))){
+     return `<div class="quick-added">✓ ${safe(item.savedName)}</div>`;
+   }
+   return `<div class="review-entry bulk-person">
+    <input type="checkbox" aria-label="Check in ${safe(item.name)}" data-bulk-check="${i}" ${checked?'checked':''} ${playing()||!selected?'disabled':''}>
+    <span>${safe(item.name)}</span>
+    <select data-bulk-pick="${i}" aria-label="Match profile for ${safe(item.name)}" ${playing()?'disabled':''}>
+    <option value="">Choose profile…</option>${options.map(p=>`<option value="${safe(p.id)}" ${String(selected)===String(p.id)?'selected':''}>${safe(p.name)}</option>`).join('')}</select>
+    ${create?`<button type="button" class="btn btn-secondary btn-sm" data-action="quick-create" data-index="${i}" aria-label="Create player for ${safe(item.name)}" ${checked?'disabled':''}>+ Create player</button>`:''}
+   </div>`;
+ };
+ const groupsHtml=Object.entries(groupLabels).map(([key,title])=>groups[key].length?
+   `<div class="review-group"><strong>${title} · ${groups[key].length}</strong>${groups[key].map(row).join('')}</div>`:'').join('');
+ return `<div class="registration-review">${groupsHtml}</div><div class="panel-actions"><button class="btn btn-primary" type="button" data-action="bulk-save" ${playing()||!bulkSelected.size?'disabled':''}>Check in selected matches</button><button class="btn btn-secondary" type="button" data-action="bulk-clear">Clear review</button></div>`;
+}
+function updateReviewChoice(el){
+ const i=Number(el.dataset.bulkCheck??el.dataset.bulkPick);
+ const item=bulkReview?.[i];
+ if(!item||playing()||!admin||display)return;
+ const row=el.closest('.bulk-person'),check=row.querySelector('input'),pick=row.querySelector('select');
+ item.pick=pick.value;
+ check.disabled=!pick.value;
+ if(!pick.value)check.checked=false;
+ if(check.checked)bulkSelected.set(i,pick.value);
+ else bulkSelected.delete(i);
+ const create=row.querySelector('[data-action=quick-create]');
+ if(create)create.disabled=check.checked;
+ $('[data-action=bulk-save]').disabled=!bulkSelected.size;
+}
 function checkinScreen(){if(!active())return createScreen();const tags=rankTags();const names=listPlayers().filter(p=>!search||p.name.toLowerCase().includes(search.toLowerCase())||String(p.position||'').toLowerCase().includes(search.toLowerCase()));const checks=checkedIds(),filtered=showAll?names:names.slice(0,150);let matched='';
- if(bulkReview){const cats={matched:[],review:[],unmatched:[]};for(const item of bulkReview){cats[item.result.status].push(item);}matched=`<div class="registration-review">${[['matched','Confident matches'],['review','Possible matches — review first'],['unmatched','Names not found — search or create profile']].map(([group,title])=>cats[group].length?`<div class="review-group"><strong>${safe(title)} · ${cats[group].length}</strong>${cats[group].map((item,i)=>{const original=bulkReview.indexOf(item);const candidates=item.result.candidates;return `<div class="review-entry"><input type="checkbox" data-bulk-check="${original}" ${bulkSelected.has(original)?'checked':''} ${group==='unmatched'&&!candidates.length?'disabled':''}><span>${safe(item.name)}</span><select data-bulk-pick="${original}" aria-label="Match profile for ${safe(item.name)}"><option value="">Choose profile…</option>${(group==='unmatched'?listPlayers():candidates).map(p=>`<option value="${safe(p.id)}" ${String(bulkSelected.get(original)||item.result.suggestedId)===String(p.id)?'selected':''}>${safe(p.name)}</option>`).join('')}</select></div>`;}).join('')}</div>`:'').join('')}</div><div class="panel-actions"><button class="btn btn-primary" type="button" data-action="bulk-save">Check in selected matches</button><button class="btn btn-secondary" type="button" data-action="bulk-clear">Clear review</button></div>`;}
+ if(bulkReview)matched=reviewRows(checks);
  return `<div class="page-grid"><div class="stack"><section class="panel"><div class="panel-head"><div><div class="panel-title"><span class="panel-step">1</span><h2>Check in players</h2></div><p>Tap names to check in or out. The list stays scrollable.</p></div><span class="label-chip">${checks.size} checked in</span></div><div class="search-tools"><input class="field" id="player-search" type="search" placeholder="Search names or positions…" autocomplete="off" value="${safe(search)}"><button class="btn btn-secondary" type="button" data-action="toggle-all">${showAll?'Show less':'See all'}</button></div><div class="player-list" id="player-list">${filtered.map(p=>`<label class="player-choice ${checks.has(String(p.id))?'checked':''}"><input type="checkbox" data-checkin="${safe(p.id)}" ${checks.has(String(p.id))?'checked':''} ${playing()?'disabled':''}><span><strong>${safe(p.name)}</strong><small>${safe(p.position||'Unspecified')}</small>${tags?.(p)||''}</span></label>`).join('')||'<p class="small-note" style="padding:10px">No players found. Add a profile under Players.</p>'}</div><div class="panel-actions"><span class="small-note">${names.length} matching profiles${!showAll&&names.length>150?' · showing 150':''}</span><button class="btn btn-primary" type="button" data-view="setup" ${playing()?'disabled':''}>Next: Match settings</button></div></section>
  <section class="panel"><div class="panel-head"><div><h3>Bulk check-in</h3><p>Paste a list or import screenshots. Review the names before checking anyone in.</p></div></div><textarea id="bulk-text" class="field registration-input" placeholder="Trenner Noland\nLuis Rodriguez\nJose Alvarez">${safe(bulkText)}</textarea><label class="field-label">Screenshot layout<select class="field" id="ocr-layout"><option value="auto">Auto detect</option><option value="social">Member list with photos</option><option value="single">Plain list</option><option value="two">Two equal columns</option></select></label><div class="panel-actions"><button class="btn btn-secondary" type="button" data-action="bulk-match" ${playing()?'disabled':''}>Match names</button><label class="btn btn-secondary btn-sm bulk-upload-label">📷 Import screenshots<input multiple id="bulk-screenshot" type="file" accept="image/*" ${playing()?'disabled':''} hidden></label></div><p class="small-note" style="margin-top:8px" id="ocr-status">Screenshot recognition runs on your device and may misspell names. Always review matches.</p>${matched}</section></div>
  <aside class="stack"><section class="panel"><div class="panel-head"><h3>Today's attendance</h3><span class="label-chip">${checks.size} players</span></div>${summaryBox()}<p class="small-note" style="margin-top:13px">Attendance stays checked in across all rounds today.</p></section><section class="panel"><h3>New player?</h3><p class="muted" style="margin:10px 0">Create their profile and check them in without leaving the matchday.</p><button class="btn btn-secondary btn-full" data-view="players">+ Add or manage players</button></section></aside></div>`;}
@@ -161,15 +205,20 @@ function filterDirectory(query){
  }
  $('#no-profiles').hidden=!!count;
 }
-function profileDialog(id){
+function profileDialog(id,reviewIndex=null){
+ const quick=reviewIndex===null?null:bulkReview?.[reviewIndex];
+ if(reviewIndex!==null&&(!quick||readingList||bulkSelected.has(reviewIndex)||view!=='checkin'||quick.result.status==='matched'))return;
+ const offset=$('.registration-review')?.scrollTop||0;
+ const layout=$('#ocr-layout')?.value;
+ const listOffset=$('#player-list')?.scrollTop||0;
  if(!admin||display||busy||$('#profile-dialog'))return;
  const p=id?state.players.find(x=>String(x.id)===id):null;
  if(id&&!p||!p&&(!active()||playing()))return;
  const locked=p&&playing()&&checkedIds().has(String(p.id));
  const modal=document.createElement('dialog');
  modal.id='profile-dialog';modal.setAttribute('aria-labelledby','profile-title');
- modal.innerHTML=`<form class="stack"><h2 id="profile-title">${p?'Edit player':'New player'}</h2>
- <label class="field-label">Full name<input class="field" name="name" minlength="2" maxlength="45" required value="${safe(p?.name||'')}"></label>
+ modal.innerHTML=`<form class="stack"><h2 id="profile-title">${p?'Edit player':quick?'Create player':'New player'}</h2>
+ <label class="field-label">Full name<input class="field" name="name" minlength="2" maxlength="45" required value="${safe(p?.name||quick?.name||'')}"></label>
  <label class="field-label">Gender<select class="field" name="gender" required><option value="" disabled ${GENDERS.includes(p?.gender)?'':'selected'}>Select gender</option>${escapeOpt(GENDERS,p?.gender)}</select></label>
  <label class="field-label">Primary position<select class="field" name="position">${escapeOpt(POSITIONS,p?.position||'Unspecified')}</select></label>
  <label class="field-label">Secondary position<select class="field" name="secondary">${escapeOpt(POSITIONS,p?.secondary_position||'Unspecified')}</select></label>
@@ -187,7 +236,7 @@ function profileDialog(id){
    if(!admin||display||busy||!modal.open)return;
    const v=Object.fromEntries(new FormData(form));
    const name=v.name.trim().replace(/\s+/g,' '),mmr=Number(v.mmr);
-   let saved=false;
+   let saved=false,newId;
    try{
      if(!GENDERS.includes(v.gender))throw Error('Select Man or Woman.');
      if(name.length<2||name.length>45||!Number.isInteger(mmr)||mmr<500||mmr>2500)throw Error('Enter a name and a whole MMR from 500 to 2500.');
@@ -201,13 +250,25 @@ function profileDialog(id){
          for(const t of state.teams)for(const member of t.players)if(member.id===p.id)Object.assign(member,profile);
        }else{
          const fresh={...profile,id:uid(),wins:0,losses:0};
-         state.players.push(fresh);state.signups.push(fresh.id);
+         state.players.push(fresh);state.signups.push(fresh.id);newId=fresh.id;
        }
        storeDemo();
      }else if(p)await rpc('vmm_modular_edit_player',{...args,p_player_id:p.id,p_expected_mmr:p.mmr});
-     else await rpc('vmm_modular_add_player',{...args,p_session_id:state.session.id});
-     saved=true;modal.close();draft=null;bulkReview=null;bulkSelected.clear();resetEditor();
-     await reload();render();notice(p?'Player updated.':'Player created and checked in.');
+     else newId=await rpc('vmm_modular_add_player',{...args,p_session_id:state.session.id});
+     saved=true;modal.close();draft=null;resetEditor();
+     if(quick&&bulkReview?.[reviewIndex]===quick){
+       quick.createdId=newId;quick.savedName=name;
+       quick.result={status:'matched',suggestedId:newId,candidates:[{id:newId,name}]};
+       bulkSelected.delete(reviewIndex);
+       bulkText=bulkReview.map(entry=>entry.savedName||entry.name).join('\n');
+     }else{bulkReview=null;bulkSelected.clear();}
+     await reload();render();
+     if(quick&&$('.registration-review')){
+       $('.registration-review').scrollTop=offset;
+       $('#player-list').scrollTop=listOffset;
+       $('#ocr-layout').value=layout;
+       $('#ocr-status').textContent=name+' created and checked in. Review the remaining names below.';
+     }else notice(p?'Player updated.':'Player created and checked in.');
    }catch(err){
      if(saved)notice('Profile saved. Reload to refresh the player list.',true);
      else{error.textContent=err.message;error.hidden=false;}
@@ -431,7 +492,9 @@ function bulkStart(){bulkText=$('#bulk-text')?.value||'';const matcher=window.Ra
 async function bulkSave(){
  if(!admin||display||playing()||!bulkReview)return;
  if(readingList){notice('Wait for screenshot recognition to finish before checking in.',true);return;}const ids=[...bulkSelected.values()].filter(Boolean);if(ids.length!==new Set(ids.map(String)).size){notice('The same player was selected for two registration names. Fix the duplicate before continuing.',true);return;}const already=checkedIds();const newIds=ids.filter(x=>!already.has(String(x)));if(!newIds.length){notice('No new players selected.',true);return;}
- await change(async()=>{if(demo){newIds.forEach(id=>demoCheckin(id,true));}else await rpc('vmm_modular_bulk_checkin',{p_session_id:state.session.id,p_player_ids:newIds});bulkReview=null;bulkSelected.clear();bulkText='';},`${newIds.length} players checked in together.`);}
+ await change(async()=>{if(demo){newIds.forEach(id=>demoCheckin(id,true));}else await rpc('vmm_modular_bulk_checkin',{p_session_id:state.session.id,p_player_ids:newIds});const remaining=bulkReview.filter((item,i)=>!bulkSelected.has(i)&&!item.createdId&&!(item.result.status==='matched'&&already.has(String(item.pick||item.result.suggestedId))));
+ bulkReview=remaining.length?remaining:null;
+ bulkSelected.clear();bulkText=remaining.map(item=>item.name).join('\n');},`${newIds.length} players checked in together.`);}
 function confirmResult(mid,winner){
  if(!admin||display||busy||!playing()||document.querySelector('#confirm-result'))return;
  const m=state.matches.find(x=>String(x.id)===String(mid));
@@ -652,6 +715,7 @@ function wire(){
  case 'profile-edit':profileDialog(btn.dataset.player);break;
  case 'refresh-ranks':await refreshRanks();break;
  case 'toggle-all':showAll=!showAll;render();break;
+ case 'quick-create':profileDialog(null,Number(btn.dataset.index));break;
  case 'bulk-match':bulkStart();break;
  case 'bulk-save':await bulkSave();break;
  case 'bulk-clear':importEpoch++;bulkReview=null;bulkSelected.clear();bulkText='';render();break;
@@ -669,7 +733,7 @@ function wire(){
  settingsQueue=settingsQueue.catch(()=>{}).then(()=>change(async()=>{
   if(demo)demoCheckin(pid,checked);else await rpc('vmm_modular_checkin',{p_session_id:state.session.id,p_player_id:pid,p_checked:checked});
  },'Check-in updated.',true));await settingsQueue;
- }else if(el.dataset.bulkCheck!==undefined){const i=Number(el.dataset.bulkCheck);if(el.checked){const sel=document.querySelector(`[data-bulk-pick="${i}"]`);if(sel?.value)bulkSelected.set(i,sel.value);else{el.checked=false;notice('Choose the matching profile before selecting this name.',true);}}else bulkSelected.delete(i);}else if(el.dataset.bulkPick!==undefined){const i=Number(el.dataset.bulkPick);if(bulkSelected.has(i)){if(el.value)bulkSelected.set(i,el.value);else bulkSelected.delete(i);}}});
+ }else if(el.dataset.bulkCheck!==undefined||el.dataset.bulkPick!==undefined)updateReviewChoice(el);});
  document.addEventListener('submit',async e=>{const form=e.target;if(!['login-form','session-create'].includes(form.id)&&!form.dataset.score)return;e.preventDefault();const values=new FormData(form);if(form.id==='login-form'){try{if(!db)throw Error('Supabase is not configured.');const {error}=await db.auth.signInWithPassword({email:String(values.get('email')),password:String(values.get('password'))});if(error)throw error;await boot();if(admin){$('#login-panel').hidden=true;notice('Organizer signed in.');}}catch(err){notice(err.message,true);}return;}
  if(form.id==='session-create'){await change(async()=>{if(demo){state=demoSeed();state.session.title=String(values.get('title')).trim();storeDemo();}else await rpc('vmm_modular_start',{p_title:String(values.get('title')).trim()});view='checkin';},'Today’s session started. Check in your players.');return;}
  if(form.dataset.score){

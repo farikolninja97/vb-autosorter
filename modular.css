@@ -271,3 +271,20 @@
 @keyframes rr-pulse{0%{box-shadow:0 0 0 0 var(--signal,#2983e480)}65%,100%{box-shadow:0 0 0 8px transparent}}
 @keyframes rr-arrow{0%,60%,100%{transform:translateX(0)}78%{transform:translateX(4px)}}
 @media(prefers-reduced-motion:reduce){.switch,.switch::before{transition:none}}
+
+/* Bulk check-in profile shortcuts */
+.registration-review .bulk-person{
+ display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1fr);
+ gap:7px 10px;padding:10px 0;margin:0;align-items:center;
+}
+.bulk-person+.bulk-person{border-top:1px solid var(--stroke)}
+.registration-review .bulk-person input{width:18px;height:18px;margin:0}
+.registration-review .bulk-person>span{grid-column:2/-1;font-weight:700}
+.registration-review .bulk-person select{grid-column:2;width:100%;max-width:none;min-width:0;font-size:16px;min-height:42px}
+.registration-review .bulk-person select:last-child{grid-column:2/-1}
+.registration-review .bulk-person button{min-height:42px;justify-self:start;white-space:normal}
+.quick-added{color:var(--success);font-weight:700;overflow-wrap:anywhere;margin-top:8px}
+.registration-review{container-type:inline-size;max-height:420px}
+@container(max-width:415px){
+ .registration-review .bulk-person select,.registration-review .bulk-person button{grid-column:2/-1}
+}
