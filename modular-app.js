@@ -195,7 +195,7 @@ async function adjustRating(id,direction){
    const {p,tier}=row,next=ratingStep(p,direction);
    if(!next)return;
    const [mmr,label]=next;
-   if(!confirm(`Rank ${direction} ${p.name} from ${tiers.find(([floor])=>p.mmr>=floor)[1]} (${p.mmr} MMR) to ${label} (${mmr} MMR)?${tier==='Challenger'?' Challenger is awarded automatically by standings.':''}${warning}`))return;
+   if(direction==='down'&&!confirm(`Rank down ${p.name} from ${tiers.find(([floor])=>p.mmr>=floor)[1]} (${p.mmr} MMR) to ${label} (${mmr} MMR)?${tier==='Challenger'?' Challenger is awarded automatically by standings.':''}${warning}`))return;
    apply=async()=>{
      if(demo){p.mmr=mmr;storeDemo();}
      else await rpc('vmm_modular_rank_step',{p_direction:direction,p_player_id:id,p_expected_mmr:p.mmr});
